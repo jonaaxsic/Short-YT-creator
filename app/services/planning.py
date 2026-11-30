@@ -70,6 +70,11 @@ def plan(request, duration):
     span = max(0.0, end - start)
     step = request.clip_seconds
 
+    if request.strategy == "intelligent":
+        count = request.n or max(1, math.ceil(span / step))
+        duration = span / count
+        return [ClipPlan(start + i * duration, duration) for i in range(count)]
+
     if request.tail == "drop":
         legacy = clip_service.plan_clips(span, "Por duración fija",
                                          request.n or 3, 0.0, 30.0, step)

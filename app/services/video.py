@@ -149,3 +149,33 @@ def detect_cam(p, W, H, dur, cam_h):
     except Exception:
         # Face detection is optional; never break clip generation because of it.
         return 0.0, 60.0, 28.0, False
+
+
+def propose_facecam(p, W, H, dur):
+    """Cuadrado verde que encuadra al streamer completo en la fuente."""
+    try:
+        cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        if cas.empty():
+            return None
+        boxes = []
+        for k in range(1, 9):
+            frame = frame_at(p, dur * k / 9)
+            if frame is None:
+                continue
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            faces = [b for b in cas.detectMultiScale(gray, 1.1, 5, minSize=(40, 40))
+                     if b[2] < W * 0.25]
+            if faces:
+                boxes.append(min(faces, key=lambda b: b[2]))  # el streamer es la cara pequeña
+        if not boxes:
+            return None
+        x, y, w, h = np.median(np.array(boxes), axis=0)
+        side = min(int(w * 3.0) // 2 * 2, min(W, H) // 2 * 2)
+        cw = side / W * 100
+        ch = side / H * 100
+        cx = (x + w / 2 - side / 2) / W * 100
+        cy = (y + h / 2 - side / 2) / H * 100
+        return (float(max(0.0, min(cx, 100 - cw))),
+                float(max(0.0, min(cy, 100 - ch))), float(cw))
+    except Exception:
+        return None

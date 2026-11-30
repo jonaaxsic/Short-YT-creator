@@ -335,6 +335,19 @@ class Handler(BaseHTTPRequestHandler):
             if proc is not None and proc.poll() is None:
                 proc.terminate()
             return self._json({"ok": True})
+        if path == "/api/detect-facecam":
+            if not state.STATE["video"]:
+                return self._json({"found": False})
+            try:
+                box = video.propose_facecam(
+                    Path(state.STATE["video"]), state.STATE["W"],
+                    state.STATE["H"], state.STATE["dur"])
+            except Exception:
+                box = None
+            if not box:
+                return self._json({"found": False})
+            cx, cy, cw = box
+            return self._json({"found": True, "cx": cx, "cy": cy, "cw": cw})
         if path == "/api/plan":
             body = self._body()
             duration = float(body.get("dur") or state.STATE["dur"] or 0)

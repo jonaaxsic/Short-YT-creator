@@ -7,6 +7,10 @@ const range = document.querySelector("#custom-range");
 const startInput = document.querySelector("#start-min");
 const endInput = document.querySelector("#end-min");
 const lenInput = document.querySelector("#clip-len");
+const lenLabel = document.querySelector("#clip-len-label");
+const defaultPanel = document.querySelector("#default-panel");
+const smartPanel = document.querySelector("#smart-panel");
+const smartN = document.querySelector("#smart-n");
 
 let timer = null;
 let sequence = 0;
@@ -28,6 +32,16 @@ function parseClock(value) {
 function scheduleEstimate() {
   clearTimeout(timer);
   timer = setTimeout(estimate, 180);
+}
+
+export function applyStrategy() {
+  const smart = state.settings.strategy === "intelligent";
+  for (const el of document.querySelectorAll("#strategy-seg [data-strategy]"))
+    el.classList.toggle("active", el.dataset.strategy === state.settings.strategy);
+  defaultPanel.classList.toggle("hidden", smart);
+  smartPanel.classList.toggle("hidden", !smart);
+  lenLabel.textContent = smart ? "Duración objetivo (mm:ss)" : "Duración de cada clip (mm:ss)";
+  scheduleEstimate();
 }
 
 async function estimate() {
@@ -70,7 +84,7 @@ async function estimate() {
     range_start_s: start,
     range_end_s: end,
     n: state.settings.strategy === "intelligent"
-      ? Math.max(1, Math.ceil(span / clipSeconds)) : undefined
+      ? Math.max(1, Number(smartN.value) || 1) : undefined
   };
   try {
     const plan = await api.plan(payload);
@@ -80,7 +94,7 @@ async function estimate() {
     const note = state.settings.tail === "uniform"
       ? " con el resto repartido" : "";
     const strategy = state.settings.strategy === "intelligent"
-      ? " (el sistema elegirá los mejores momentos)" : "";
+      ? " · el sistema elige los mejores momentos" : "";
     label.textContent = `${plan.count} clips de ${formatClock(clipSeconds)}${where}${note}${strategy}.`;
   } catch (error) {
     if (id === sequence) label.textContent = error.message;
@@ -91,11 +105,13 @@ export function mountClips() {
   for (const option of document.querySelectorAll("#strategy-seg [data-strategy]")) {
     option.addEventListener("click", () => {
       state.settings.strategy = option.dataset.strategy;
-      for (const el of document.querySelectorAll("#strategy-seg [data-strategy]"))
-        el.classList.toggle("active", el === option);
-      scheduleEstimate();
+      applyStrategy();
     });
   }
+  smartN.addEventListener("input", () => {
+    state.settings.smart_n = Number(smartN.value) || 1;
+    scheduleEstimate();
+  });
 
   const useRange = document.querySelector("#use-range");
   useRange.addEventListener("change", () => {
@@ -137,5 +153,5 @@ export function mountClips() {
   bind("gpu", "gpu", (el) => el.checked);
   bind("translate", "translate", (el) => el.checked);
   bind("track_face", "track_face", (el) => el.checked);
-  scheduleEstimate();
+  applyStrategy();
 }

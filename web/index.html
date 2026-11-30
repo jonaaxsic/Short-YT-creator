@@ -47,18 +47,24 @@
           <div class="card-title"><svg class="ic"><use href="#i-link"/></svg>Origen del video</div>
           <div class="seg" id="src-seg">
             <button class="seg-opt active" data-src="url"><svg class="ic"><use href="#i-link"/></svg>URL</button>
-            <button class="seg-opt" data-src="path"><svg class="ic"><use href="#i-folder"/></svg>Archivo</button>
-            <button class="seg-opt" data-src="upload"><svg class="ic"><use href="#i-upload"/></svg>Subir</button>
+            <button class="seg-opt" data-src="file"><svg class="ic"><use href="#i-folder"/></svg>Archivo</button>
           </div>
           <div class="row source-row">
             <input id="source-input" type="text" placeholder="Pega aquí el enlace de YouTube...">
-            <input id="file-input" type="file" accept="video/mp4,video/*" hidden>
             <select id="quality" title="Calidad de descarga">
               <option>2160p</option><option>1440p</option><option>1080p</option>
               <option selected>720p</option><option>Mejor disponible</option>
             </select>
             <button id="load-btn" class="btn primary"><svg class="ic"><use href="#i-play"/></svg>Cargar video</button>
           </div>
+          <input id="file-input" type="file" accept="video/mp4,video/*" hidden>
+          <div id="file-drop" class="file-drop hidden">
+            Arrastra el video aquí o <label for="file-input">selecciónalo</label>
+            <span id="file-name" class="muted"></span>
+          </div>
+          <details id="local-path" class="hidden"><summary>Usar una ruta local sin copiar</summary>
+            <input id="local-path-input" type="text" placeholder="C:\Videos\stream.mp4">
+          </details>
           <p id="load-msg" class="msg"></p>
           <div id="load-progress" class="load-progress hidden">
             <div class="load-bar"><span id="load-bar-fill"></span></div>
@@ -73,7 +79,7 @@
           <div class="card-title"><svg class="ic"><use href="#i-eye"/></svg>Vista previa</div>
           <div class="preview-box">
             <video id="preview-video" controls playsinline></video>
-            <div id="facecam-overlay" class="cam-overlay"><div class="cam-face"></div><div class="cam-rect"></div></div>
+            <div id="facecam-overlay" class="cam-overlay"><div class="cam-face"></div></div>
             <div id="preview-empty" class="empty">Carga un video para ver el encuadre en vivo.</div>
           </div>
         </div>
@@ -82,8 +88,8 @@
           <div class="card-title"><svg class="ic"><use href="#i-scissors"/></svg>Clips y modo de edición</div>
           <div class="field-label">Estrategia</div>
           <div class="seg wrap" id="strategy-seg">
-            <button class="seg-opt active" data-strategy="sequential">Secuencial</button>
-            <button class="seg-opt" data-strategy="intelligent">Inteligente</button>
+            <button class="seg-opt active" data-strategy="sequential" title="Recorre el video en orden: la opción habitual">Predeterminada</button>
+            <button class="seg-opt" data-strategy="intelligent" title="Elige los mejores momentos según el audio">Inteligente</button>
           </div>
           <label class="check"><input type="checkbox" id="use-range"> Usar solo un rango del video</label>
           <div id="custom-range" class="row hidden">
@@ -103,7 +109,14 @@
             </div>
             <label class="check"><input type="checkbox" id="subs" checked> Subtítulos animados</label>
           </div>
-          <label class="check"><input type="checkbox" id="uniform-tail"> Repartir el resto entre todos los clips</label>
+          <div id="default-panel">
+            <label class="check"><input type="checkbox" id="uniform-tail"> Repartir el resto entre todos los clips</label>
+          </div>
+          <div id="smart-panel" class="hidden">
+            <div class="field-label">Cantidad de clips</div>
+            <input id="smart-n" type="number" min="1" max="60" value="8">
+            <p class="muted">Elige los mejores momentos por audio. Tarda más y genera subtítulos por clip.</p>
+          </div>
           <p id="clip-estimate" class="msg"></p>
           <details><summary>Seleccionar Transcripción y rendimiento</summary>
             <div class="row">

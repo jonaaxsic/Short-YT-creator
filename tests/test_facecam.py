@@ -1,7 +1,14 @@
 """Facecam crop is shared with the preview; split subtitles use a slim band."""
+import http.client
+import threading
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from app.services import clips
+import pytest
+
+from app import config, state
+from app.api.routes import Handler
+from app.services import clips, video
 
 
 def test_facecam_crop_matches_the_render_numbers():
@@ -72,3 +79,49 @@ def test_split_render_uses_the_band_and_vertical_render_does_not(monkeypatch, tm
 
     clips.render(Path("source.mp4"), 0, 60, [], tmp_path / "b.mp4", 720, 1280, options)
     assert captured["band"] is False
+
+
+def test_only_one_facecam_box_exists():
+    root = config.ROOT
+    assert "cam-rect" not in (root / "web/index.html").read_text(encoding="utf-8")
+    assert "cam-rect" not in (root / "web/css/app.css").read_text(encoding="utf-8")
+    assert "cam-rect" not in (root / "web/js/components/facecam.js").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def server_port(monkeypatch):
+    monkeypatch.setitem(state.STATE, "video", "fake.mp4")
+    monkeypatch.setitem(state.STATE, "W", 1280)
+    monkeypatch.setitem(state.STATE, "H", 720)
+    monkeypatch.setitem(state.STATE, "dur", 1200.0)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield httpd.server_address[1]
+    httpd.shutdown()
+    httpd.server_close()
+    thread.join(timeout=2)
+
+
+def test_detect_facecam_endpoint_returns_single_box(server_port, monkeypatch):
+    monkeypatch.setattr(video, "propose_facecam",
+                        lambda *args: (12.5, 30.0, 26.0))
+    conn = http.client.HTTPConnection("127.0.0.1", server_port, timeout=5)
+    conn.request("POST", "/api/detect-facecam")
+    response = conn.getresponse()
+    import json
+    data = json.loads(response.read())
+    conn.close()
+    assert response.status == 200
+    assert data == {"found": True, "cx": 12.5, "cy": 30.0, "cw": 26.0}
+
+
+def test_detect_facecam_endpoint_without_detection(server_port, monkeypatch):
+    monkeypatch.setattr(video, "propose_facecam", lambda *args: None)
+    conn = http.client.HTTPConnection("127.0.0.1", server_port, timeout=5)
+    conn.request("POST", "/api/detect-facecam")
+    response = conn.getresponse()
+    import json
+    data = json.loads(response.read())
+    conn.close()
+    assert data == {"found": False}

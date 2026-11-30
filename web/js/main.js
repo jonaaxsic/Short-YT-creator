@@ -6,7 +6,7 @@ import { mountTheme } from "./theme.js";
 import { mountSource } from "./components/source.js";
 import { mountPreview } from "./components/preview.js";
 import { mountFacecam } from "./components/facecam.js";
-import { mountClips } from "./components/clips.js";
+import { mountClips, applyStrategy } from "./components/clips.js";
 import { renderResults } from "./components/results.js";
 import { mountProjects } from "./components/projects.js";
 import { mountSettings } from "./components/settings.js";
@@ -48,7 +48,7 @@ function generationPayload() {
     end_s: end,
     range_start_s: start,
     range_end_s: end,
-    n: s.strategy === "intelligent" ? Math.max(1, Math.ceil((end - start) / seconds)) : undefined
+    n: s.strategy === "intelligent" ? Math.max(1, Number(s.smart_n) || 1) : undefined
   };
 }
 
@@ -117,6 +117,8 @@ function applyStoredUI() {
   if (clipLen) {
     clipLen.value = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
   }
+  const smart = document.querySelector("#smart-n");
+  if (smart) smart.value = state.settings.smart_n;
   for (const [id, value] of [["use-range", state.settings.use_range],
                              ["uniform-tail", state.settings.tail === "uniform"]]) {
     const el = document.querySelector(`#${id}`);
@@ -125,6 +127,7 @@ function applyStoredUI() {
       el.dispatchEvent(new Event("change"));
     }
   }
+  applyStrategy();
   for (const [id, key] of [["subs", "subs"], ["gpu", "gpu"],
                            ["translate", "translate"], ["track_face", "track_face"]]) {
     const el = document.querySelector(`#${id}`);

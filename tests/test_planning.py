@@ -107,6 +107,15 @@ def test_mmss_duration_3min30_and_five_minutes():
         assert len(planning.plan(req, 1200.0)) == expected_count
 
 
+def test_intelligent_uses_the_chosen_clip_count():
+    req = planning.from_legacy({
+        "mode": "Automático", "strategy": "intelligent", "n": 7, "clip_len_s": 90,
+    }, 1200.0)
+    result = planning.plan(req, 1200.0)
+    assert len(result) == 7
+    assert sum(p.duration for p in result) == pytest.approx(1200.0)
+
+
 def test_invalid_range_falls_back_to_whole_video():
     req = planning.from_legacy({"range_start_s": 200, "range_end_s": 100}, 1200.0)
     assert req.range_end is None

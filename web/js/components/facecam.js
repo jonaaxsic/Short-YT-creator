@@ -1,4 +1,5 @@
-/** Sliders del encuadre y superposición del recorte real sobre el video. */
+/** Único recuadro verde: recorte real de la facecam sobre el video. */
+import { api } from "../api.js";
 import { state } from "../state.js";
 
 const IDS = ["share", "cw", "cx", "cy"];
@@ -7,7 +8,7 @@ function even(value) {
   return Math.max(2, Math.floor(value / 2) * 2);
 }
 
-// Las mismas fórmulas que app/services/clips.py. Si cambian allí, cambian aquí.
+// Misma fórmula que app/services/clips.py:facecam_crop.
 function faceBox(W, H, o) {
   const fw = even(Math.min(Math.floor(W * o.cw / 100), Math.min(W, H)));
   return {
@@ -17,27 +18,10 @@ function faceBox(W, H, o) {
   };
 }
 
-function gameBox(W, H, o) {
-  const ow = even(Math.min(1080, Math.min(W, H)));
-  const oh = even(Math.floor(ow * 16 / 9));
-  const share = even(Math.floor(oh * o.share / 100));
-  const gameH = o.layout === "split" ? oh - share : oh;
-  const aspect = ow / gameH;
-  let gw, gh;
-  if (W / H > aspect) {
-    gh = H; gw = Math.floor(H * aspect);
-  } else {
-    gw = W; gh = Math.floor(W / aspect);
-  }
-  gw = even(gw); gh = even(gh);
-  return { x: Math.floor((W - gw) / 2), y: Math.floor((H - gh) / 2), w: gw, h: gh };
-}
-
 export function mountFacecam() {
   const overlay = document.querySelector("#facecam-overlay");
   const video = document.querySelector("#preview-video");
   const face = overlay.querySelector(".cam-face");
-  const rect = overlay.querySelector(".cam-rect");
 
   for (const style of document.querySelectorAll("#style-seg [data-style]")) {
     style.addEventListener("click", () => {
@@ -64,16 +48,24 @@ export function mountFacecam() {
     sync();
   }
 
-  document.addEventListener("video-loaded", paint);
+  document.addEventListener("video-loaded", () => {
+    paint();
+    autoFrame();
+  });
   window.addEventListener("resize", paint);
 
-  function place(element, box, offsetX, offsetY, scale) {
-    element.style.left = `${offsetX + box.x * scale}px`;
-    element.style.top = `${offsetY + box.y * scale}px`;
-    element.style.width = `${box.w * scale}px`;
-    element.style.height = `${box.h * scale}px`;
-    element.style.aspectRatio = "auto";
-    element.style.display = "block";
+  async function autoFrame() {
+    try {
+      const box = await api.detectFacecam();
+      if (!box?.found) return;
+      for (const id of ["cw", "cx", "cy"]) {
+        const slider = document.querySelector(`#${id}`);
+        slider.value = box[id];
+        slider.dispatchEvent(new Event("input"));
+      }
+    } catch {
+      /* sin detección, el usuario ajusta a mano */
+    }
   }
 
   function paint() {
@@ -81,7 +73,6 @@ export function mountFacecam() {
     const H = Number(video?.videoHeight || state.video?.H || 0);
     if (!W || !H || W <= H) {
       face.style.display = "none";
-      rect.style.display = "none";
       return;
     }
     const bounds = overlay.getBoundingClientRect();
@@ -91,10 +82,14 @@ export function mountFacecam() {
     const offsetY = (bounds.height - H * scale) / 2;
     const options = {
       cw: Number(state.settings.cw), cx: Number(state.settings.cx),
-      cy: Number(state.settings.cy), share: Number(state.settings.share),
-      layout: state.settings.layout
+      cy: Number(state.settings.cy)
     };
-    place(face, faceBox(W, H, options), offsetX, offsetY, scale);
-    place(rect, gameBox(W, H, options), offsetX, offsetY, scale);
+    const crop = faceBox(W, H, options);
+    face.style.left = `${offsetX + crop.x * scale}px`;
+    face.style.top = `${offsetY + crop.y * scale}px`;
+    face.style.width = `${crop.w * scale}px`;
+    face.style.height = `${crop.h * scale}px`;
+    face.style.aspectRatio = "auto";
+    face.style.display = "block";
   }
 }

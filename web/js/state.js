@@ -32,7 +32,7 @@ export const state = {
   video: null,
   job: null,
   settings: {
-    strategy: "sequential", tail: "short_last", clip_len_s: 120,
+    strategy: "sequential", tail: "short_last", clip_len_s: 120, smart_n: 8,
     use_range: false, start_s: 0, end_s: 0,
     subs: true, fast: false, gpu: false, model: "tiny", lang: "auto",
     translate: false, track_face: false,

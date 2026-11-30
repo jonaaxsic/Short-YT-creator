@@ -93,6 +93,12 @@ main { padding: var(--space-5) var(--space-6) var(--space-6);
 #custom-range { margin-top: var(--space-4); gap: var(--space-5); }
 .row { display: flex; align-items: end; gap: var(--space-3); flex-wrap: wrap; }
 .source-row { gap: var(--space-4); }
+.file-drop { margin-top: var(--space-2); padding: var(--space-4); text-align: center;
+             border: 2px dashed var(--border); border-radius: var(--radius-md); color: var(--muted); }
+.file-drop label { color: var(--brand); cursor: pointer; text-decoration: underline; }
+.file-drop.over { border-color: var(--brand); background: rgb(99 102 241 / 8%); }
+#local-path { margin-top: var(--space-2); }
+#local-path input { width: 100%; margin-top: var(--space-2); }
 .source-row input { flex: 1 1 220px; }
 .msg { color: var(--muted); font-size: 11.5px; margin-top: var(--space-2); }
 .msg.notice { color: var(--brand); font-weight: 600; }
@@ -205,8 +211,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--brand); outline-off
 .preview-box video { position: relative; z-index: 1; }
 .cam-face { position: absolute; display: none; border: 2px solid #43e07a;
             border-radius: 8px; background: rgb(67 224 122 / 16%); }
-.cam-rect { position: absolute; display: none; border: 2px solid #6aa7ff;
-            border-radius: 8px; background: rgb(106 167 255 / 10%); }
 
 /* idle overlay */
 .idle-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;
