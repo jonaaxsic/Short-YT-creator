@@ -10,8 +10,8 @@ FFMPEG = shutil.which("ffmpeg") or imageio_ffmpeg.get_ffmpeg_exe()
 WORK = (ROOT / "work").resolve(); WORK.mkdir(exist_ok=True)
 OUT = (ROOT / "salida").resolve(); OUT.mkdir(exist_ok=True)
 MANIFEST = OUT / ".manifest.json"
-QUALITY = {"1080p": 1080, "720p": 720, "480p": 480, "360p": 360,
-           "320p": 320, "best": None}
+QUALITY = {"2160p": 2160, "1440p": 1440, "1080p": 1080,
+           "720p": 720, "Mejor disponible": None}
 DEFAULTS = {"theme": "dark", "out_dir": str(OUT), "work_dir": str(WORK),
             "cleanup_source": False}
 

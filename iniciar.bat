@@ -11,22 +11,7 @@ if not exist .venv\Scripts\python.exe (
 )
 
 rem Cierra una instancia anterior para arrancar siempre limpio.
-for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8502" ^| findstr "LISTENING"') do (
-  taskkill /F /PID %%a >nul 2>&1
-)
+powershell -NoProfile -Command "$c = Get-NetTCPConnection -LocalPort 8502 -State Listen -ErrorAction SilentlyContinue; if ($c) { Stop-Process -Id $c.OwningProcess -Force }" >nul 2>&1
 
-start "ShortsServer" .venv\Scripts\python.exe -m app 8502
-
-rem Espera a que el servidor responda antes de abrir el navegador.
-set /a intentos=0
-:esperar
-powershell -NoProfile -Command "try { (Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8502/api/state' -TimeoutSec 2).StatusCode } catch { exit 1 }" >nul 2>&1
-if not errorlevel 1 goto abrir
-set /a intentos+=1
-if %intentos% LSS 30 (
-  timeout /t 1 >nul
-  goto esperar
-)
-
-:abrir
-start "" http://localhost:8502
+rem Una sola ventana: el servidor corre aqu? y Python abre el navegador al estar listo.
+.venv\Scripts\python.exe -m app 8502

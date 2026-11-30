@@ -6,9 +6,18 @@ const range = document.querySelector("#custom-range");
 const startInput = document.querySelector("#start-min");
 const endInput = document.querySelector("#end-min");
 
-function clock(minutes) {
-  const total = Math.round(minutes * 60);
+function clock(seconds) {
+  const total = Math.max(0, Math.round(seconds));
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function parseClock(value) {
+  const parts = String(value || "").trim().split(":");
+  if (parts.length < 2 || parts.length > 3) return null;
+  const numbers = parts.map(Number);
+  if (numbers.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  return parts.length === 2 ? numbers[0] * 60 + numbers[1]
+    : numbers[0] * 3600 + numbers[1] * 60 + numbers[2];
 }
 
 function minutes() {
@@ -29,17 +38,18 @@ function estimate() {
     label.textContent = "Carga un video para calcular la cantidad de clips.";
     return;
   }
-  const totalMin = duration / 60;
-  let from = 0, to = totalMin;
+  let from = 0, to = duration / 60;
   if (mode === "Personalizado") {
-    from = Number(startInput.value);
-    to = Number(endInput.value);
-    state.settings.start_s = from * 60;
-    state.settings.end_s = to * 60;
-    if (!(from >= 0) || !(to > from) || to > totalMin) {
-      label.textContent = `El rango debe ir desde 0 hasta ${clock(totalMin)} y terminar después de empezar.`;
+    const start = parseClock(startInput.value);
+    const end = parseClock(endInput.value);
+    if (start === null || end === null || end <= start || end > duration + 0.5) {
+      label.textContent = `Usa mm:ss (por ejemplo 01:30). El rango va de 00:00 hasta ${clock(duration)}.`;
       return;
     }
+    state.settings.start_s = start;
+    state.settings.end_s = end;
+    from = start / 60;
+    to = end / 60;
   }
   const count = Math.max(1, Math.ceil((to - from) / min));
   let message;
@@ -48,7 +58,7 @@ function estimate() {
   } else if (mode === "Partes iguales") {
     message = `Se crearán ${count} clips de ${min} min en partes iguales; el último puede quedar más corto.`;
   } else if (mode === "Personalizado") {
-    message = `Se crearán ${count} clips de ${min} min desde ${clock(from)} hasta ${clock(to)}.`;
+    message = `Se crearán ${count} clips de ${min} min desde ${clock(from * 60)} hasta ${clock(to * 60)}.`;
   } else {
     message = `Se crearán ${count} clips de ${min} min según la duración del video.`;
   }
@@ -72,12 +82,11 @@ export function mountClips() {
   startInput.addEventListener("input", estimate);
   endInput.addEventListener("input", estimate);
   document.addEventListener("video-loaded", () => {
-    const total = Number(state.video?.dur || 0) / 60;
-    if (total) {
-      startInput.max = String(Math.floor(total));
-      endInput.max = String(Math.ceil(total));
-      if (!state.settings.end_s) endInput.value = String(Math.floor(total));
-    }
+    const seconds = Number(state.video?.dur || 0);
+    startInput.value = "00:00";
+    endInput.value = seconds ? clock(seconds) : "00:00";
+    state.settings.start_s = 0;
+    state.settings.end_s = seconds;
     estimate();
   });
 

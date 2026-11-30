@@ -1,5 +1,5 @@
 """Punto de entrada: servidor HTTP único para frontend y API."""
-import os, sys, threading, time
+import os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer
 from .api.routes import Handler
 from . import state
@@ -16,13 +16,20 @@ def idle_watchdog():
                   "reactívalo desde la página o ejecuta iniciar.bat.", flush=True)
 
 
+def open_browser(port):
+    time.sleep(0.4)
+    webbrowser.open(f"http://127.0.0.1:{port}")
+
+
 def main():
     threading.Thread(target=idle_watchdog, daemon=True).start()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8502
     host = os.environ.get("HOST", "127.0.0.1")
+    server = ThreadingHTTPServer((host, port), Handler)
+    threading.Thread(target=open_browser, args=(port,), daemon=True).start()
     if sys.stdout:
         print(f"Frontend en http://{host}:{port}", flush=True)
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    server.serve_forever()
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ export async function renderResults() {
     const card = document.createElement("article");
     card.className = "result";
     const player = document.createElement("video");
-    player.src = `/video/preview?name=${encodeURIComponent(clip.name)}`;
+    player.src = `/video/clip?name=${encodeURIComponent(clip.name)}`;
     player.controls = true;
     player.preload = "metadata";
     const label = document.createElement("p");

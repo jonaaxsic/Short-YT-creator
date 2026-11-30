@@ -6,9 +6,12 @@ from .. import config as cfg
 
 # ---------- utilidades de video ----------
 def download(url, max_h=1080, on_progress=None, should_cancel=None):
-    height = int(max_h) if max_h else 99999
-    tag = f"q{height}" if max_h else "qbest"
-    fmt = f"bv*[height<={height}]+ba/b[height<={height}]/b"
+    height = int(max_h) if max_h else 0
+    tag = f"q{height}" if height else "qbest"
+    # Prioriza exactamente la calidad elegida; si no existe, usa la mejor superior
+    # y nunca una inferior. Así 1080p no degrada a 720p o menos.
+    fmt = (f"bv*[height={height}]+ba/b[height={height}]/"
+           f"bv*[height>{height}]+ba/bv*/b" if height else "bv*+ba/b")
 
     def hook(info):
         if should_cancel and should_cancel():
@@ -48,25 +51,6 @@ def frame_at(p, t):
     c = cv2.VideoCapture(str(p)); c.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
     ok, f = c.read(); c.release()
     return f if ok else None
-
-
-def preview_path(clip):
-    return cfg.WORK / f"_preview_{clip.stem}.mp4"
-
-
-def clip_preview(clip):
-    """Short low-res sample: st.video loads entire files into RAM, so never feed it a full clip."""
-    p = preview_path(clip)
-    if not p.exists() or p.stat().st_mtime < clip.stat().st_mtime:
-        r = subprocess.run(
-            [cfg.FFMPEG, "-y", "-ss", "2", "-i", str(clip), "-t", "6", "-vf", "scale=200:-2",
-             "-c:v", "libx264", "-preset", "ultrafast", "-crf", "34",
-             "-c:a", "aac", "-b:a", "48k", "-threads", "1",
-             "-movflags", "+faststart", str(p)],
-            capture_output=True)
-        if r.returncode or not p.exists() or p.stat().st_size < 1024:
-            return None
-    return p
 
 
 def source_preview(video):

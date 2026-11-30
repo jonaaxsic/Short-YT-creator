@@ -154,10 +154,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/video/clip":
             name = q.get("name", [""])[0]
             return self._video(config.OUT / name)
-        if path == "/video/preview":
-            name = q.get("name", [""])[0]
-            f = video.preview_path(config.OUT / name)
-            return self._video(f if f.exists() else config.OUT / name)
         self.send_error(404)
 
     def do_POST(self):
@@ -248,8 +244,7 @@ class Handler(BaseHTTPRequestHandler):
             if not target.exists():
                 return self._json({"ok": False, "error": "El clip ya no existe"}, 404)
             target.unlink(missing_ok=True)
-            for f in (video.preview_path(target), config.WORK / f"_thumb_{target.stem}_1_720.jpg"):
-                f.unlink(missing_ok=True)
+            (config.WORK / f"_thumb_{target.stem}_1_720.jpg").unlink(missing_ok=True)
             state.STATE["results"] = [item for item in state.STATE["results"]
                                       if item[0].name != name]
             return self._json({"ok": True})

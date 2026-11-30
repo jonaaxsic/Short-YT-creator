@@ -71,7 +71,7 @@ main { padding: var(--space-5) var(--space-6) var(--space-6);
         border-radius: var(--radius-lg); padding: var(--space-5); min-width: 0; }
 #card-encuadre { min-height: 174px; }
 #card-preview { min-height: 136px; }
-#card-actions { align-self: stretch; display: flex; flex-direction: column; }
+#card-actions { align-self: start; display: flex; flex-direction: column; }
 #card-actions .btn { width: 100%; }
 .job-progress { height: 8px; border-radius: 999px; background: var(--border);
                 overflow: hidden; margin-top: var(--space-2); }

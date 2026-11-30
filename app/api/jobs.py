@@ -93,7 +93,6 @@ def generate(job_id, s):
                         return
                     raise
             results.append((out, s0, score))
-            vid.clip_preview(out)
             elapsed = time.perf_counter() - t0
             job_update(job_id, 0.10 + 0.85 * i / total,
                        f"Clip {i}/{total} · {elapsed:.0f}s")

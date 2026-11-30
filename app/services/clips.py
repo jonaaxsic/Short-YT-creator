@@ -28,13 +28,14 @@ def ts(t):
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
-def make_ass(words, start, dur, y, path):
+def make_ass(words, start, dur, y, path, width=1080, height=1920):
     ws = [dict(w, start=w["start"] - start, end=w["end"] - start)
           for w in words if w["start"] >= start and w["end"] <= start + dur]
-    head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\n"
+    fontsize = int(80 * height / 1920)
+    head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height}\n\n[V4+ Styles]\n"
             "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,"
             "Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-            "Style: Default,Arial,80,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,2,5,40,40,0,1\n\n"
+            f"Style: Default,Arial,{fontsize},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,2,5,40,40,0,1\n\n"
             "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
     lines = []
     for g in range(0, len(ws), 3):
@@ -43,7 +44,7 @@ def make_ass(words, start, dur, y, path):
             end = grp[i + 1]["start"] if i + 1 < len(grp) else w["end"]
             txt = " ".join(("{\\c&H00FFFF&}%s{\\c&HFFFFFF&}" if j == i else "%s") % x["text"].upper()
                            for j, x in enumerate(grp))
-            lines.append(f"Dialogue: 0,{ts(w['start'])},{ts(end)},Default,,0,0,0,,{{\\pos(540,{y})}}{txt}")
+            lines.append(f"Dialogue: 0,{ts(w['start'])},{ts(end)},Default,,0,0,0,,{{\\pos({width // 2},{y})}}{txt}")
     Path(path).write_text(head + "\n".join(lines), encoding="utf-8")
 
 # ---------- render ----------
@@ -59,21 +60,25 @@ def circle_mask(size):
 
 def render(video, start, dur, words, out, W, H, o, on_process=None):
     ass = f"{out.stem}.ass"
+    # El lienzo sale al menos a 720p y nunca por encima de 1080p, para no
+    # interpolar un video 720p hasta 1080x1920 y perder nitidad.
+    ow = max(2, min(1080, H if W > H else W) // 2 * 2)
+    oh = int(ow * 16 / 9) // 2 * 2
     extra_inputs = []
     if W > H and o.get("layout") == "overlay":  # facecam cuadrada flotante
-        size = min(max(int(1080 * o["share"] / 100) // 2 * 2, 200), 560)
+        size = min(max(int(ow * o["share"] / 100) // 2 * 2, 200), ow // 2)
         fw = int(W * o["cw"] / 100) // 2 * 2
         fh = fw
         fx = min(max(int(W * o["cx"] / 100), 0), W - fw)
         fy = min(max(int(H * o["cy"] / 100), 0), H - fh)
         cam = f"crop={fw}:{fh}:{fx}:{fy},scale={size}:{size}[cam]"
         fc = ("[0:v]split=2[g][c];"
-              "[g]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920[game];"
+              f"[g]scale={ow}:{oh}:force_original_aspect_ratio=increase,crop={ow}:{oh}[game];"
               f"[c]{cam};"
-              "[game][cam]overlay=40:180[s]")
-        seam = 1400
+              f"[game][cam]overlay={int(ow * 40 / 1080)}:{int(oh * 180 / 1920)}[s]")
+        seam = int(oh * 1400 / 1920) // 2 * 2
     elif W > H:  # horizontal -> pantalla dividida con facecam cuadrada
-        cam_h = int(1920 * o["share"] / 100) // 2 * 2; game_h = 1920 - cam_h
+        cam_h = int(oh * o["share"] / 100) // 2 * 2; game_h = oh - cam_h
         fw = int(W * o["cw"] / 100) // 2 * 2
         fh = fw
         fx = min(max(int(W * o["cx"] / 100), 0), W - fw)
@@ -81,27 +86,27 @@ def render(video, start, dur, words, out, W, H, o, on_process=None):
         cam = (f"[a]split[c1][c2];"
                f"[c1]crop={fw}:{fh}:{fx}:{fy},scale={cam_h}:{cam_h}[camsq];"
                f"[c2]crop={fw}:{fh}:{fx}:{fy},"
-               f"scale=1080:{cam_h}:force_original_aspect_ratio=increase,"
-               f"crop=1080:{cam_h},boxblur=20:5[cambg];"
+               f"scale={ow}:{cam_h}:force_original_aspect_ratio=increase,"
+               f"crop={ow}:{cam_h},boxblur=20:5[cambg];"
                f"[cambg][camsq]overlay=(W-w)/2:0[cam]")
         if o["fit"]:
-            game = (f"[b]split[b1][b2];[b1]scale=1080:{game_h}:force_original_aspect_ratio=increase,"
-                    f"crop=1080:{game_h},boxblur=25:5[bg];[b2]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[game];")
+            game = (f"[b]split[b1][b2];[b1]scale={ow}:{game_h}:force_original_aspect_ratio=increase,"
+                    f"crop={ow}:{game_h},boxblur=25:5[bg];[b2]scale={ow}:-2[fg];[bg][fg]overlay=0:(H-h)/2[game];")
             split = "split=2[a][b]"
         else:
-            asp = 1080 / game_h
+            asp = ow / game_h
             gw, gh = (int(H * asp), H) if W / H > asp else (W, int(W / asp))
             gw, gh = gw // 2 * 2, gh // 2 * 2
-            game = f"[b]crop={gw}:{gh}:{(W-gw)//2}:{(H-gh)//2},scale=1080:{game_h}[game];"
+            game = f"[b]crop={gw}:{gh}:{(W-gw)//2}:{(H-gh)//2},scale={ow}:{game_h}[game];"
             split = "split=2[a][b]"
         order = "[cam][game]" if o["cam_top"] else "[game][cam]"
         seam = cam_h if o["cam_top"] else game_h
         fc = f"[0:v]{split};{cam};{game}{order}vstack=inputs=2[s]"
     else:      # ya es vertical
-        seam = 1400
-        fc = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920[s]"
+        seam = int(oh * 1400 / 1920) // 2 * 2
+        fc = f"[0:v]scale={ow}:{oh}:force_original_aspect_ratio=increase,crop={ow}:{oh}[s]"
     if o["subs"]:
-        make_ass(words, start, dur, seam, cfg.WORK / ass)
+        make_ass(words, start, dur, seam, cfg.WORK / ass, ow, oh)
         fc += f";[s]ass={ass}[v]"
     else:
         fc += ";[s]null[v]"
