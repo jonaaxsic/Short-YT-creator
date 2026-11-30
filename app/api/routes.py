@@ -1,11 +1,14 @@
 """Manejador HTTP: traduce peticiones a llamadas de servicios."""
-import json, re, threading, uuid
+import json, mimetypes, re, threading, uuid
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
-from .. import config, state
+from .. import config, security, state
+from ..logging_setup import get_logger
 from ..services import video
 from .jobs import generate
+
+log = get_logger()
 
 
 def friendly_error(exc):
@@ -21,8 +24,29 @@ def friendly_error(exc):
     return text
 
 class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
+    def log_message(self, fmt, *args):
+        log.info("%s - %s", self.address_string(), fmt % args)
+
+    def _host_guard(self):
+        """Bloquea DNS rebinding: la petición debe venir de un host permitido."""
+        if not security.host_ok(self.headers.get("Host")):
+            self._json({"error": "HOST_NOT_ALLOWED"}, 403)
+            return False
+        return True
+
+    def _post_guard(self, path):
+        if not self._host_guard():
+            return False
+        if not security.origin_ok(self.headers.get("Origin")):
+            self._json({"error": "ORIGIN_NOT_ALLOWED"}, 403)
+            return False
+        # Varios POST del frontend van sin cuerpo ni Content-Type: se respeta.
+        length = int(self.headers.get("Content-Length") or 0)
+        if (length > 0 and path != "/api/upload"
+                and "application/json" not in (self.headers.get("Content-Type") or "")):
+            self._json({"error": "UNSUPPORTED_MEDIA_TYPE"}, 415)
+            return False
+        return True
 
     def _json(self, obj, code=200):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -57,21 +81,48 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         size = path.stat().st_size
-        start, end = 0, size - 1
+        if size == 0:
+            self.send_error(404)
+            return
+        start, end, code = 0, size - 1, 200
         rng = self.headers.get("Range")
-        code = 200
         if rng and rng.startswith("bytes="):
-            parts = rng[6:].split("-")
-            start = int(parts[0] or 0)
-            if len(parts) > 1 and parts[1]:
-                end = int(parts[1])
+            try:
+                first, _, last = rng[6:].partition("-")
+                if first.strip() == "":  # sufijo: bytes=-N
+                    length = int(last)
+                    if length <= 0:
+                        raise ValueError
+                    start = max(0, size - length)
+                    end = size - 1
+                else:
+                    start = int(first)
+                    end = int(last) if last.strip() else size - 1
+                    if start < 0 or end < start:
+                        raise ValueError
+            except ValueError:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            end = min(end, size - 1)
             code = 206
+        ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
         self.send_response(code)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
+        if self.command == "HEAD":
+            return
         try:
             with open(path, "rb") as f:
                 f.seek(start)
@@ -109,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         path = u.path
-        if not self._activity(path):
+        if not self._host_guard() or not self._activity(path):
             return
         if path in ("/", "/index.html"):
             return self._serve("index.html", "text/html; charset=utf-8")
@@ -153,13 +204,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._video(Path(state.STATE["video"]))
         if path == "/video/clip":
             name = q.get("name", [""])[0]
-            return self._video(config.OUT / name)
+            try:
+                clip = security.safe_join(config.OUT, name)
+            except security.UnsafePath:
+                return self._json({"error": "Nombre de clip no válido"}, 400)
+            return self._video(clip)
         self.send_error(404)
 
     def do_POST(self):
         u = urlparse(self.path)
         path = u.path
-        if not self._activity(path):
+        if not self._post_guard(path) or not self._activity(path):
             return
         if path == "/api/reactivate":
             state.IDLE = False
@@ -180,24 +235,38 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "removed": removed,
                                "megabytes": round(freed / 1048576, 1)})
         if path == "/api/settings":
+            try:
+                patch = security.validate_settings(self._body())
+            except ValueError as exc:
+                return self._json({"ok": False, "error": str(exc)}, 422)
             cfg = config.load_cfg()
-            cfg.update(self._body())
+            cfg.update(patch)
             config.save_cfg(cfg)
             config.apply_dirs(cfg)
             return self._json({"ok": True})
         if path == "/api/upload":
-            name = unquote(self.headers.get("X-Filename", "upload.mp4"))
+            original = unquote(self.headers.get("X-Filename", "upload.mp4"))
             n = int(self.headers.get("Content-Length", 0))
-            f = config.WORK / name
+            if n <= 0:
+                return self._json({"ok": False, "error": "Archivo vacío"}, 400)
+            if n > security.MAX_UPLOAD_BYTES:
+                return self._json({"ok": False, "error": "Archivo demasiado grande"}, 413)
+            try:
+                f = config.WORK / security.safe_upload_name(original)
+            except security.UnsafePath as exc:
+                return self._json({"ok": False, "error": str(exc)}, 400)
+            left = n
             with open(f, "wb") as out:
-                left = n
                 while left > 0:
                     chunk = self.rfile.read(min(65536, left))
                     if not chunk:
                         break
                     out.write(chunk)
                     left -= len(chunk)
-            return self._json({"path": str(f)})
+            if left or f.stat().st_size < 1024:
+                f.unlink(missing_ok=True)
+                return self._json({"ok": False, "error": "La subida se interrumpió"}, 400)
+            return self._json({"path": str(f), "name": original})
         if path == "/api/load":
             b = self._body()
             kind, value = b.get("kind", "url"), b.get("value", "")
@@ -222,6 +291,9 @@ class Handler(BaseHTTPRequestHandler):
                                        on_progress=progress,
                                        should_cancel=lambda: state.LOAD_CANCEL["requested"])
                 elif kind == "path":
+                    if not security.local_path_allowed():
+                        return self._json({"ok": False,
+                                           "error": "Las rutas locales están desactivadas en este despliegue"}, 403)
                     p = Path(value.strip().strip('"'))
                 else:
                     p = config.WORK / value

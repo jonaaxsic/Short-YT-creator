@@ -2,7 +2,7 @@
 import os, sys, threading, time, webbrowser
 from http.server import ThreadingHTTPServer
 from .api.routes import Handler
-from . import state
+from . import config, state
 
 
 def idle_watchdog():
@@ -22,6 +22,7 @@ def open_browser(port):
 
 
 def main():
+    config.apply_dirs(config.load_cfg())
     threading.Thread(target=idle_watchdog, daemon=True).start()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8502
     host = os.environ.get("HOST", "127.0.0.1")
