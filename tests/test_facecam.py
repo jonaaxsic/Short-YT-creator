@@ -103,6 +103,22 @@ def server_port(monkeypatch):
     thread.join(timeout=2)
 
 
+def test_streamer_face_is_the_stable_one():
+    samples = []
+    for n in range(10):
+        game_x = 400 + n * 60  # la cara del juego se mueve
+        samples.append([(game_x, 120, 90, 90), (100, 200, 80, 80)])
+    box = video._streamer_box(samples, 1280, 720)
+    assert box is not None
+    assert box[0] == pytest.approx(100)
+    assert box[1] == pytest.approx(200)
+
+
+def test_no_stable_face_returns_none():
+    samples = [[(n * 90, 100 + n * 40, 80, 80)] for n in range(10)]
+    assert video._streamer_box(samples, 1280, 720) is None
+
+
 def test_detect_facecam_endpoint_returns_single_box(server_port, monkeypatch):
     monkeypatch.setattr(video, "propose_facecam",
                         lambda *args: (12.5, 30.0, 26.0))

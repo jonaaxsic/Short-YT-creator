@@ -151,26 +151,56 @@ def detect_cam(p, W, H, dur, cam_h):
         return 0.0, 60.0, 28.0, False
 
 
+def _streamer_box(samples, W, H):
+    """La cara del streamer es la que vuelve a aparecer en el mismo sitio.
+
+    Las caras del juego cambian de posición entre fotogramas; la del streamer
+    es una superposición fija. Se elige el grupo con más coincidencias.
+    """
+    candidates = [box for boxes in samples for box in boxes]
+    if not candidates:
+        return None
+    best = None
+    for seed in candidates:
+        sx = seed[0] + seed[2] / 2
+        sy = seed[1] + seed[3] / 2
+        group = []
+        for boxes in samples:
+            matches = [b for b in boxes
+                       if abs((b[0] + b[2] / 2) - sx) <= W * 0.06
+                       and abs((b[1] + b[3] / 2) - sy) <= H * 0.08
+                       and abs(b[2] - seed[2]) <= max(12, seed[2] * 0.5)]
+            if matches:
+                group.append(min(matches, key=lambda b: abs(b[2] - seed[2])))
+        if best is None or len(group) > len(best):
+            best = group
+    if best is None or len(best) < max(3, len(samples) // 2):
+        return None
+    x, y, w, h = np.median(np.array(best, dtype=float), axis=0)
+    return float(x), float(y), float(w), float(h)
+
+
 def propose_facecam(p, W, H, dur):
     """Cuadrado verde que encuadra al streamer completo en la fuente."""
     try:
         cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
         if cas.empty():
             return None
-        boxes = []
-        for k in range(1, 9):
-            frame = frame_at(p, dur * k / 9)
+        samples = []
+        for k in range(12):
+            frame = frame_at(p, dur * (k + 0.5) / 12)
             if frame is None:
                 continue
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             faces = [b for b in cas.detectMultiScale(gray, 1.1, 5, minSize=(40, 40))
-                     if b[2] < W * 0.25]
-            if faces:
-                boxes.append(min(faces, key=lambda b: b[2]))  # el streamer es la cara pequeña
-        if not boxes:
+                     if 20 <= b[2] < W * 0.3]
+            samples.append(faces[:6])
+        box = _streamer_box(samples, W, H)
+        if not box:
             return None
-        x, y, w, h = np.median(np.array(boxes), axis=0)
-        side = min(int(w * 3.0) // 2 * 2, min(W, H) // 2 * 2)
+        x, y, w, h = box
+        side = min(int(w * 2.3) // 2 * 2, min(W, H) // 2 * 2)
+        side = max(side, min(W, H) // 6 * 2)
         cw = side / W * 100
         ch = side / H * 100
         cx = (x + w / 2 - side / 2) / W * 100
