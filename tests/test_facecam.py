@@ -16,6 +16,13 @@ def test_facecam_crop_matches_the_render_numbers():
     assert clips.facecam_crop(1280, 720, options) == (10, 278, 238, 238)
 
 
+def test_split_crop_fills_the_band_without_blur():
+    options = {"cw": 28, "cx": 0.81, "cy": 38.66, "share": 30, "layout": "split"}
+    _, _, fw, fh = clips.facecam_crop(1280, 720, options, aspect=720 / 384)
+    assert fw > fh  # ancho/alto = 1.875, igual que la banda
+    assert fh == 126
+
+
 def test_size_slider_changes_the_crop():
     options = {"cw": 28, "cx": 0.81, "cy": 38.66, "share": 30, "layout": "split"}
     small = clips.facecam_crop(1280, 720, options)

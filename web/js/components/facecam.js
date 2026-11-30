@@ -10,12 +10,17 @@ function even(value) {
 
 // Misma fórmula que app/services/clips.py:facecam_crop.
 function faceBox(W, H, o) {
+  const ow = even(Math.min(1080, Math.min(W, H)));
+  const oh = even(Math.floor(ow * 16 / 9));
+  const camH = even(Math.floor(oh * o.share / 100));
+  const aspect = o.layout === "split" ? ow / camH : 1;
   const width = o.cw * o.share / 45;
-  const fw = even(Math.min(Math.floor(W * width / 100), Math.min(W, H)));
+  const fw = even(Math.min(Math.floor(W * width / 100), W));
+  const fh = even(Math.min(Math.floor(fw / aspect), H));
   return {
     x: Math.min(Math.max(Math.floor(W * o.cx / 100), 0), W - fw),
-    y: Math.min(Math.max(Math.floor(H * o.cy / 100), 0), H - fw),
-    w: fw, h: fw
+    y: Math.min(Math.max(Math.floor(H * o.cy / 100), 0), H - fh),
+    w: fw, h: fh
   };
 }
 
@@ -85,7 +90,8 @@ export function mountFacecam() {
     const offsetY = (bounds.height - H * scale) / 2;
     const options = {
       cw: Number(state.settings.cw), cx: Number(state.settings.cx),
-      cy: Number(state.settings.cy), share: Number(state.settings.share)
+      cy: Number(state.settings.cy), share: Number(state.settings.share),
+      layout: state.settings.layout
     };
     const crop = faceBox(W, H, options);
     face.style.left = `${offsetX + crop.x * scale}px`;

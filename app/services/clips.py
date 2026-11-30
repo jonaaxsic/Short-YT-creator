@@ -77,15 +77,16 @@ def canvas_size(W, H):
     return ow, int(ow * 16 / 9) // 2 * 2
 
 
-def facecam_crop(W, H, o):
+def facecam_crop(W, H, o, aspect=1.0):
     """Recorte de la facecam en píxeles de la fuente (única fuente de verdad).
 
-    "Tamaño" modula "Ancho" para que la barra tenga efecto visible tanto en el
-    preview como en el render; 45 % es el punto neutro.
+    "Tamaño" modula "Ancho"; 45 % es el punto neutro. `aspect` es ancho/alto
+    de la franja destino: en pantalla dividida el recorte se adapta a la banda
+    para que no queden barras difuminadas a los lados.
     """
     width = float(o["cw"]) * float(o.get("share", 45)) / 45
-    fw = min(int(W * width / 100) // 2 * 2, max(2, min(W, H) // 2 * 2))
-    fh = fw
+    fw = min(int(W * width / 100) // 2 * 2, max(2, W // 2 * 2))
+    fh = min(max(2, int(fw / aspect) // 2 * 2), max(2, H // 2 * 2))
     fx = min(max(int(W * o["cx"] / 100), 0), W - fw)
     fy = min(max(int(H * o["cy"] / 100), 0), H - fh)
     return fx, fy, fw, fh
@@ -104,15 +105,10 @@ def render(video, start, dur, words, out, W, H, o, on_process=None):
               f"[c]{cam};"
               f"[game][cam]overlay={int(ow * 40 / 1080)}:{int(oh * 180 / 1920)}[s]")
         seam = int(oh * 1400 / 1920) // 2 * 2
-    elif W > H:  # horizontal -> pantalla dividida con facecam cuadrada
+    elif W > H:  # horizontal -> pantalla dividida: la facecam llena la banda
         cam_h = int(oh * o["share"] / 100) // 2 * 2; game_h = oh - cam_h
-        fx, fy, fw, fh = facecam_crop(W, H, o)
-        cam = (f"[a]split[c1][c2];"
-               f"[c1]crop={fw}:{fh}:{fx}:{fy},scale={cam_h}:{cam_h}[camsq];"
-               f"[c2]crop={fw}:{fh}:{fx}:{fy},"
-               f"scale={ow}:{cam_h}:force_original_aspect_ratio=increase,"
-               f"crop={ow}:{cam_h},boxblur=20:5[cambg];"
-               f"[cambg][camsq]overlay=(W-w)/2:0[cam]")
+        fx, fy, fw, fh = facecam_crop(W, H, o, aspect=ow / cam_h)
+        cam = f"[a]crop={fw}:{fh}:{fx}:{fy},scale={ow}:{cam_h}[cam]"
         if o["fit"]:
             game = (f"[b]split[b1][b2];[b1]scale={ow}:{game_h}:force_original_aspect_ratio=increase,"
                     f"crop={ow}:{game_h},boxblur=25:5[bg];[b2]scale={ow}:-2[fg];[bg][fg]overlay=0:(H-h)/2[game];")
