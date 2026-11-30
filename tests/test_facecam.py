@@ -20,13 +20,24 @@ def _words():
     return [{"start": 1.0, "end": 2.0, "text": "hola"}]
 
 
+def _dialogue_ok(line):
+    fields = line.removeprefix("Dialogue: ").split(",", 9)
+    return len(fields) == 10 and not fields[9].startswith(",")
+
+
+def _all_dialogues_have_ten_fields(text):
+    dialogues = [line for line in text.splitlines() if line.startswith("Dialogue: ")]
+    return bool(dialogues) and all(_dialogue_ok(line) for line in dialogues)
+
+
 def test_make_ass_default_style_is_unchanged(tmp_path):
     path = tmp_path / "default.ass"
     clips.make_ass(_words(), 0, 3, 900, path, 720, 1280)
     text = path.read_text(encoding="utf-8")
     assert "Style: Default,Arial,53," in text
     assert "Style: Banda," not in text
-    assert "Default,,,0,0,0,," in text
+    assert "Default,,0,0,0,," in text
+    assert _all_dialogues_have_ten_fields(text)
 
 
 def test_make_ass_band_is_small_and_has_an_opaque_box(tmp_path):
@@ -35,7 +46,8 @@ def test_make_ass_band_is_small_and_has_an_opaque_box(tmp_path):
     text = path.read_text(encoding="utf-8")
     assert "Style: Banda,Arial,33," in text
     assert ",3,1,0,5,40,40,0,1" in text  # BorderStyle=3, opaque box
-    assert "Banda,,,0,0,0,," in text
+    assert "Banda,,0,0,0,," in text
+    assert _all_dialogues_have_ten_fields(text)
 
 
 def test_split_render_uses_the_band_and_vertical_render_does_not(monkeypatch, tmp_path):

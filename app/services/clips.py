@@ -56,7 +56,7 @@ def make_ass(words, start, dur, y, path, width=1080, height=1920, band=False):
             end = grp[i + 1]["start"] if i + 1 < len(grp) else w["end"]
             txt = " ".join(("{\\c&H00FFFF&}%s{\\c&HFFFFFF&}" if j == i else "%s") % x["text"].upper()
                            for j, x in enumerate(grp))
-            lines.append(f"Dialogue: 0,{ts(w['start'])},{ts(end)},{style},,,0,0,0,,"
+            lines.append(f"Dialogue: 0,{ts(w['start'])},{ts(end)},{style},,0,0,0,,"
                          f"{{\\pos({width // 2},{y})}}{txt}")
     Path(path).write_text(head + "\n".join(lines), encoding="utf-8")
 
