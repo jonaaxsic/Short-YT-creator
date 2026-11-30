@@ -196,16 +196,39 @@ def propose_facecam(p, W, H, dur):
                      if 20 <= b[2] < W * 0.3]
             samples.append(faces[:6])
         box = _streamer_box(samples, W, H)
-        if not box:
+        return _box_to_settings(box, W, H) if box else None
+    except Exception:
+        return None
+
+
+def _box_to_settings(box, W, H):
+    x, y, w, h = box
+    side = min(int(w * 1.9) // 2 * 2, min(W, H) // 2 * 2)
+    side = max(side, min(W, H) // 12 * 2)
+    cw = side / W * 100
+    ch = side / H * 100
+    cx = (x + w / 2 - side / 2) / W * 100
+    cy = (y + h / 2 - side / 2) / H * 100
+    return (float(max(0.0, min(cx, 100 - cw))),
+            float(max(0.0, min(cy, 100 - ch))), float(cw))
+
+
+def track_facecam(p, W, H, start, dur):
+    """Recalcula el recuadro del streamer dentro de un clip."""
+    try:
+        cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        if cas.empty():
             return None
-        x, y, w, h = box
-        side = min(int(w * 2.3) // 2 * 2, min(W, H) // 2 * 2)
-        side = max(side, min(W, H) // 6 * 2)
-        cw = side / W * 100
-        ch = side / H * 100
-        cx = (x + w / 2 - side / 2) / W * 100
-        cy = (y + h / 2 - side / 2) / H * 100
-        return (float(max(0.0, min(cx, 100 - cw))),
-                float(max(0.0, min(cy, 100 - ch))), float(cw))
+        samples = []
+        for k in range(6):
+            frame = frame_at(p, start + dur * (k + 0.5) / 6)
+            if frame is None:
+                continue
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            faces = [b for b in cas.detectMultiScale(gray, 1.1, 5, minSize=(40, 40))
+                     if 20 <= b[2] < W * 0.3]
+            samples.append(faces[:6])
+        box = _streamer_box(samples, W, H)
+        return _box_to_settings(box, W, H) if box else None
     except Exception:
         return None

@@ -131,7 +131,10 @@ function applyStoredUI() {
   for (const [id, key] of [["subs", "subs"], ["gpu", "gpu"],
                            ["translate", "translate"], ["track_face", "track_face"]]) {
     const el = document.querySelector(`#${id}`);
-    if (el) el.checked = Boolean(state.settings[key]);
+    if (el) {
+      el.checked = Boolean(state.settings[key]);
+      el.dispatchEvent(new Event("input"));
+    }
   }
 }
 

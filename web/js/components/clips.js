@@ -141,7 +141,6 @@ export function mountClips() {
 
   const bind = (id, key, read = (el) => el.value) => {
     const el = document.querySelector(`#${id}`);
-    if (el) state.settings[key] = read(el);
     el?.addEventListener("input", () => {
       state.settings[key] = read(el);
       scheduleEstimate();

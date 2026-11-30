@@ -70,9 +70,7 @@ def generate(job_id, s):
                     words_i = tr.translate_words(words_i)
                 clip_o = o
                 if W > H and s.get("track_face", False):
-                    _, out_h = cl.canvas_size(W, H)
-                    detected = vid.detect_cam_range(
-                        p, W, H, s0, d0, int(out_h * o["share"] / 100) // 2 * 2)
+                    detected = vid.track_facecam(p, W, H, s0, d0)
                     if detected:
                         clip_o = dict(o, cx=detected[0], cy=detected[1], cw=detected[2])
                 try:

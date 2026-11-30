@@ -119,6 +119,29 @@ def test_no_stable_face_returns_none():
     assert video._streamer_box(samples, 1280, 720) is None
 
 
+def test_box_to_settings_is_close_but_not_cropped():
+    cx, cy, cw = video._box_to_settings((100.0, 200.0, 80.0, 80.0), 1280, 720)
+    assert cw == pytest.approx(152 / 1280 * 100)
+    assert cx == pytest.approx((100 + 40 - 76) / 1280 * 100)
+    assert cy == pytest.approx((200 + 40 - 76) / 720 * 100)
+
+
+def test_track_facecam_recomputes_from_the_stable_face(monkeypatch):
+    class FakeCascade:
+        def empty(self):
+            return False
+
+        def detectMultiScale(self, gray, *args, **kwargs):
+            return [(100, 200, 80, 80), (600, 100, 120, 120)]
+
+    monkeypatch.setattr(video.cv2, "CascadeClassifier", lambda *a, **k: FakeCascade())
+    monkeypatch.setattr(video, "frame_at", lambda p, t: True)
+    monkeypatch.setattr(video.cv2, "cvtColor", lambda frame, code: frame)
+    box = video.track_facecam("fake.mp4", 1280, 720, 0.0, 60.0)
+    assert box is not None
+    assert box[0] == pytest.approx((100 + 40 - 76) / 1280 * 100)
+
+
 def test_detect_facecam_endpoint_returns_single_box(server_port, monkeypatch):
     monkeypatch.setattr(video, "propose_facecam",
                         lambda *args: (12.5, 30.0, 26.0))
