@@ -1,9 +1,12 @@
 """Planificación, subtítulos y render de clips."""
 import subprocess
 from pathlib import Path
-import cv2, numpy as np
+
+import cv2
+import numpy as np
+
 from .. import config as cfg
-from .video import cam_rect
+
 
 def plan_clips(dur, mode, n, start=0.0, custom_dur=30.0, clip_len=60):
     """Manual clip plans; returns None for automatic selection."""
@@ -58,12 +61,15 @@ def circle_mask(size):
     return p
 
 
+def canvas_size(W, H):
+    """Lienzo 9:16: al menos 720p y nunca por encima de 1080p."""
+    ow = max(2, min(1080, H if W > H else W) // 2 * 2)
+    return ow, int(ow * 16 / 9) // 2 * 2
+
+
 def render(video, start, dur, words, out, W, H, o, on_process=None):
     ass = f"{out.stem}.ass"
-    # El lienzo sale al menos a 720p y nunca por encima de 1080p, para no
-    # interpolar un video 720p hasta 1080x1920 y perder nitidad.
-    ow = max(2, min(1080, H if W > H else W) // 2 * 2)
-    oh = int(ow * 16 / 9) // 2 * 2
+    ow, oh = canvas_size(W, H)
     extra_inputs = []
     if W > H and o.get("layout") == "overlay":  # facecam cuadrada flotante
         size = min(max(int(ow * o["share"] / 100) // 2 * 2, 200), ow // 2)

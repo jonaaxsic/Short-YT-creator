@@ -24,6 +24,7 @@ export const api = {
   projects: () => request("/api/projects"),
   restore: (stem) => request("/api/restore", json({ stem })),
   clips: () => request("/api/clips"),
+  plan: (settings) => request("/api/plan", json(settings)),
   load: (kind, value, quality) => request("/api/load", json({ kind, value, quality })),
   generate: (settings) => request("/api/generate", json(settings)),
   job: (id) => request(`/api/job?id=${encodeURIComponent(id)}`),

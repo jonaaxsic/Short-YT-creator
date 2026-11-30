@@ -1,14 +1,28 @@
 """Persistencia del manifiesto y escaneo de clips en disco."""
-import hashlib, json, re
+import hashlib
+import json
+import re
 from pathlib import Path
+
 from .. import config as cfg
 from .video import vinfo
+
 
 # ---------- persistencia de trabajo ----------
 def settings_fp(o, mode, clip_len, n, start_s, custom_s, model, lang):
     raw = {k: o.get(k) for k in ("layout", "cam_top", "fit", "subs", "share", "cx", "cy", "cw")}
     raw.update(mode=mode, clip_len=clip_len, n=n, start_s=start_s,
                custom_s=custom_s, model=model, lang=lang)
+    return hashlib.sha1(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:8]
+
+
+def settings_fp_v2(o, req, model, lang, translate=False, track_face=False, source=None):
+    """Huella completa: incluye todo lo que cambia el render (BUG-7)."""
+    raw = {k: o.get(k) for k in ("layout", "cam_top", "fit", "subs", "share", "cx", "cy", "cw")}
+    raw.update(strategy=req.strategy, tail=req.tail, clip_seconds=req.clip_seconds,
+               range_start=req.range_start, range_end=req.range_end, n=req.n,
+               model=model, lang=lang, translate=bool(translate),
+               track_face=bool(track_face), source=source)
     return hashlib.sha1(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:8]
 
 

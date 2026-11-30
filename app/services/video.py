@@ -1,8 +1,16 @@
 """Descarga, lectura y muestras ligeras de video."""
-import contextlib, io, shutil, subprocess
+import contextlib
+import io
+import shutil
+import subprocess
 from pathlib import Path
-import cv2, numpy as np, yt_dlp
+
+import cv2
+import numpy as np
+import yt_dlp
+
 from .. import config as cfg
+
 
 # ---------- utilidades de video ----------
 def download(url, max_h=1080, on_progress=None, should_cancel=None):

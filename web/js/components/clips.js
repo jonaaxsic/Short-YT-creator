@@ -1,12 +1,17 @@
-/** Modo de clips: duración en minutos, rango personalizado y estimación previa. */
+/** Modo de clips: duración mm:ss, rango opcional y conteo exacto desde el backend. */
+import { api } from "../api.js";
 import { state } from "../state.js";
 
 const label = document.querySelector("#clip-estimate");
 const range = document.querySelector("#custom-range");
 const startInput = document.querySelector("#start-min");
 const endInput = document.querySelector("#end-min");
+const lenInput = document.querySelector("#clip-len");
 
-function clock(seconds) {
+let timer = null;
+let sequence = 0;
+
+function formatClock(seconds) {
   const total = Math.max(0, Math.round(seconds));
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
@@ -20,80 +25,111 @@ function parseClock(value) {
     : numbers[0] * 3600 + numbers[1] * 60 + numbers[2];
 }
 
-function minutes() {
-  return Number(document.querySelector("#clip-len").value);
+function scheduleEstimate() {
+  clearTimeout(timer);
+  timer = setTimeout(estimate, 180);
 }
 
-function estimate() {
-  const mode = state.settings.mode;
+async function estimate() {
+  const id = ++sequence;
   const duration = Number(state.video?.dur || 0);
-  const min = minutes();
-  state.settings.clip_len = min;
-  const lenLabel = document.querySelector("#clip-len-label");
-  lenLabel.textContent = mode === "Automático" ? "Duración objetivo (min)"
-    : mode === "Partes iguales" ? "Duración de cada parte (min)"
-    : "Duración de cada clip (min)";
-
+  const clipSeconds = parseClock(lenInput.value);
   if (!duration) {
     label.textContent = "Carga un video para calcular la cantidad de clips.";
     return;
   }
-  let from = 0, to = duration / 60;
-  if (mode === "Personalizado") {
-    const start = parseClock(startInput.value);
-    const end = parseClock(endInput.value);
+  if (clipSeconds === null || clipSeconds < 1) {
+    label.textContent = "Escribe la duración en mm:ss (por ejemplo 01:30).";
+    return;
+  }
+  state.settings.clip_len_s = clipSeconds;
+  state.settings.clip_len = clipSeconds / 60;
+
+  let start = 0;
+  let end = duration;
+  if (state.settings.use_range) {
+    start = parseClock(startInput.value);
+    end = parseClock(endInput.value);
     if (start === null || end === null || end <= start || end > duration + 0.5) {
-      label.textContent = `Usa mm:ss (por ejemplo 01:30). El rango va de 00:00 hasta ${clock(duration)}.`;
+      label.textContent = `Usa mm:ss (por ejemplo 01:30). El rango va de 00:00 hasta ${formatClock(duration)}.`;
       return;
     }
     state.settings.start_s = start;
     state.settings.end_s = end;
-    from = start / 60;
-    to = end / 60;
-  }
-  const count = Math.max(1, Math.ceil((to - from) / min));
-  let message;
-  if (mode === "Automático") {
-    message = `Automático: se estiman hasta ${count} clips de ${min} min según la duración del video; el sistema elegirá los mejores momentos.`;
-  } else if (mode === "Partes iguales") {
-    message = `Se crearán ${count} clips de ${min} min en partes iguales; el último puede quedar más corto.`;
-  } else if (mode === "Personalizado") {
-    message = `Se crearán ${count} clips de ${min} min desde ${clock(from * 60)} hasta ${clock(to * 60)}.`;
   } else {
-    message = `Se crearán ${count} clips de ${min} min según la duración del video.`;
+    state.settings.start_s = 0;
+    state.settings.end_s = duration;
   }
-  label.textContent = message;
-  label.classList.toggle("notice", mode === "Automático" || mode === "Partes iguales");
+
+  const span = end - start;
+  const payload = {
+    dur: duration,
+    strategy: state.settings.strategy,
+    tail: state.settings.tail === "uniform" ? "uniform" : "short_last",
+    clip_len_s: clipSeconds,
+    range_start_s: start,
+    range_end_s: end,
+    n: state.settings.strategy === "intelligent"
+      ? Math.max(1, Math.ceil(span / clipSeconds)) : undefined
+  };
+  try {
+    const plan = await api.plan(payload);
+    if (id !== sequence) return;
+    const where = state.settings.use_range
+      ? ` entre ${formatClock(start)} y ${formatClock(end)}` : "";
+    const note = state.settings.tail === "uniform"
+      ? " con el resto repartido" : "";
+    const strategy = state.settings.strategy === "intelligent"
+      ? " (el sistema elegirá los mejores momentos)" : "";
+    label.textContent = `${plan.count} clips de ${formatClock(clipSeconds)}${where}${note}${strategy}.`;
+  } catch (error) {
+    if (id === sequence) label.textContent = error.message;
+  }
 }
 
 export function mountClips() {
-  const select = document.querySelector("#clip-len");
-  for (const option of document.querySelectorAll("#mode-seg [data-mode]")) {
+  for (const option of document.querySelectorAll("#strategy-seg [data-strategy]")) {
     option.addEventListener("click", () => {
-      state.settings.mode = option.dataset.mode;
-      for (const el of document.querySelectorAll("#mode-seg [data-mode]"))
+      state.settings.strategy = option.dataset.strategy;
+      for (const el of document.querySelectorAll("#strategy-seg [data-strategy]"))
         el.classList.toggle("active", el === option);
-      const custom = state.settings.mode === "Personalizado";
-      range.classList.toggle("hidden", !custom);
-      estimate();
+      scheduleEstimate();
     });
   }
-  select.addEventListener("input", estimate);
-  startInput.addEventListener("input", estimate);
-  endInput.addEventListener("input", estimate);
+
+  const useRange = document.querySelector("#use-range");
+  useRange.addEventListener("change", () => {
+    state.settings.use_range = useRange.checked;
+    range.classList.toggle("hidden", !useRange.checked);
+    scheduleEstimate();
+  });
+
+  const uniform = document.querySelector("#uniform-tail");
+  uniform.addEventListener("change", () => {
+    state.settings.tail = uniform.checked ? "uniform" : "short_last";
+    scheduleEstimate();
+  });
+
+  lenInput.addEventListener("input", scheduleEstimate);
+  startInput.addEventListener("input", scheduleEstimate);
+  endInput.addEventListener("input", scheduleEstimate);
+
   document.addEventListener("video-loaded", () => {
     const seconds = Number(state.video?.dur || 0);
     startInput.value = "00:00";
-    endInput.value = seconds ? clock(seconds) : "00:00";
+    endInput.value = seconds ? formatClock(seconds) : "00:00";
     state.settings.start_s = 0;
     state.settings.end_s = seconds;
-    estimate();
+    scheduleEstimate();
   });
 
   const bind = (id, key, read = (el) => el.value) => {
     const el = document.querySelector(`#${id}`);
     if (el) state.settings[key] = read(el);
-    el?.addEventListener("input", () => { state.settings[key] = read(el); });
+    el?.addEventListener("input", () => {
+      state.settings[key] = read(el);
+      scheduleEstimate();
+    });
   };
   bind("subs", "subs", (el) => el.checked);
   bind("model", "model");
@@ -101,5 +137,5 @@ export function mountClips() {
   bind("gpu", "gpu", (el) => el.checked);
   bind("translate", "translate", (el) => el.checked);
   bind("track_face", "track_face", (el) => el.checked);
-  estimate();
+  scheduleEstimate();
 }

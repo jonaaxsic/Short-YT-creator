@@ -1,8 +1,13 @@
 """Audio, transcripción, caché y selección de momentos."""
-import functools, json, subprocess, wave
-from pathlib import Path
+import functools
+import json
+import subprocess
+import wave
+
 import numpy as np
+
 from .. import config as cfg
+
 
 # ---------- audio, transcripción, selección de clips ----------
 def extract_audio(video):

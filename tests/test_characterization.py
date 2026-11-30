@@ -11,7 +11,6 @@ from app import state
 from app.api import jobs
 from app.services import clips, storage
 
-
 # ---------- planner ----------
 
 def test_plan_clips_fixed_drops_the_remainder():

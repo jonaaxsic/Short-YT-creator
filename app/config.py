@@ -1,6 +1,8 @@
 """Rutas, calidad de descarga y ajustes persistentes."""
-import json, os, shutil
+import json
+import shutil
 from pathlib import Path
+
 import imageio_ffmpeg
 
 ROOT = Path(__file__).resolve().parent.parent

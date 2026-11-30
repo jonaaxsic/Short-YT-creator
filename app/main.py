@@ -1,8 +1,13 @@
 """Punto de entrada: servidor HTTP único para frontend y API."""
-import os, sys, threading, time, webbrowser
+import os
+import sys
+import threading
+import time
+import webbrowser
 from http.server import ThreadingHTTPServer
-from .api.routes import Handler
+
 from . import config, state
+from .api.routes import Handler
 
 
 def idle_watchdog():

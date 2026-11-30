@@ -30,6 +30,28 @@ async function watchJob(id, message, bar) {
   }
 }
 
+function generationPayload() {
+  const s = state.settings;
+  const seconds = Number(s.clip_len_s) || 120;
+  const duration = Number(state.video?.dur || 0);
+  const start = s.use_range ? Number(s.start_s) || 0 : 0;
+  const end = s.use_range ? Number(s.end_s) || duration : duration;
+  const mode = s.strategy === "intelligent" ? "Automático"
+    : s.use_range ? "Personalizado"
+    : s.tail === "uniform" ? "Partes iguales" : "Por duración fija";
+  return {
+    ...s,
+    mode,
+    clip_len: seconds,
+    clip_len_s: seconds,
+    start_s: start,
+    end_s: end,
+    range_start_s: start,
+    range_end_s: end,
+    n: s.strategy === "intelligent" ? Math.max(1, Math.ceil((end - start) / seconds)) : undefined
+  };
+}
+
 function mountGenerate() {
   const button = document.querySelector("#generate-btn");
   const cancel = document.querySelector("#cancel-btn");
@@ -43,7 +65,7 @@ function mountGenerate() {
     bar.style.width = "0%";
     message.textContent = "Preparando...";
     try {
-      const job = await api.generate({ ...state.settings, clip_len: state.settings.clip_len * 60 });
+      const job = await api.generate(generationPayload());
       update({ job });
       await watchJob(job.id, message, bar);
     } catch (error) {
@@ -84,14 +106,25 @@ function applyStoredUI() {
   }
   for (const [selector, key, attr] of [
     ["#style-seg [data-style]", "layout", "style"],
-    ["#mode-seg [data-mode]", "mode", "mode"]
+    ["#strategy-seg [data-strategy]", "strategy", "strategy"]
   ]) {
     for (const el of document.querySelectorAll(selector)) {
       el.classList.toggle("active", el.dataset[attr] === state.settings[key]);
     }
   }
   const clipLen = document.querySelector("#clip-len");
-  if (clipLen) clipLen.value = String(state.settings.clip_len);
+  const seconds = Number(state.settings.clip_len_s) || 120;
+  if (clipLen) {
+    clipLen.value = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+  }
+  for (const [id, value] of [["use-range", state.settings.use_range],
+                             ["uniform-tail", state.settings.tail === "uniform"]]) {
+    const el = document.querySelector(`#${id}`);
+    if (el) {
+      el.checked = Boolean(value);
+      el.dispatchEvent(new Event("change"));
+    }
+  }
   for (const [id, key] of [["subs", "subs"], ["gpu", "gpu"],
                            ["translate", "translate"], ["track_face", "track_face"]]) {
     const el = document.querySelector(`#${id}`);

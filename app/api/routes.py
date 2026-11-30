@@ -1,11 +1,16 @@
 """Manejador HTTP: traduce peticiones a llamadas de servicios."""
-import json, mimetypes, re, threading, uuid
-from pathlib import Path
+import json
+import mimetypes
+import re
+import threading
+import uuid
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs, unquote
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
 from .. import config, security, state
 from ..logging_setup import get_logger
-from ..services import video
+from ..services import planning, video
 from .jobs import generate
 
 log = get_logger()
@@ -330,6 +335,16 @@ class Handler(BaseHTTPRequestHandler):
             if proc is not None and proc.poll() is None:
                 proc.terminate()
             return self._json({"ok": True})
+        if path == "/api/plan":
+            body = self._body()
+            duration = float(body.get("dur") or state.STATE["dur"] or 0)
+            if duration <= 0:
+                return self._json({"ok": False, "error": "Carga un video primero"}, 400)
+            req = planning.from_legacy(body, duration)
+            plans = planning.plan(req, duration)
+            return self._json({"ok": True, "count": len(plans),
+                               "clips": [{"start": p.start, "duration": p.duration}
+                                         for p in plans]})
         if path == "/api/generate":
             if not state.STATE["video"]:
                 return self._json({"error": "Carga un video primero"}, 400)

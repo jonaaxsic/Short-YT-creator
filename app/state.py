@@ -7,6 +7,7 @@ LOAD_PROGRESS = {"active": False, "percent": 0, "message": ""}
 LOAD_CANCEL = {"requested": False}
 
 import time as _time
+
 LAST_ACTIVITY = _time.time()
 IDLE = False
 IDLE_MINUTES = 10

@@ -1,8 +1,13 @@
 """Ejecución en segundo plano y progreso de generación."""
-import math, time
+import time
 from pathlib import Path
+
 from .. import config, state
-from ..services import transcription as tr, clips as cl, storage as st, video as vid
+from ..services import clips as cl
+from ..services import planning
+from ..services import storage as st
+from ..services import transcription as tr
+from ..services import video as vid
 
 
 def job_update(job_id, progress, message):
@@ -13,47 +18,36 @@ def generate(job_id, s):
     try:
         p = Path(state.STATE["video"])
         W, H, dur = state.STATE["W"], state.STATE["H"], state.STATE["dur"]
+        req = planning.from_legacy(s, dur)
+        model, lang, gpu = s.get("model", "tiny"), s.get("lang", "es"), s.get("gpu", False)
         job_update(job_id, 0.02, "Extrayendo audio...")
         wav = tr.extract_audio(p)
-        mode = s.get("mode", "Por duración fija")
-        fast_mode = s.get("fast", False)
-        use_fast = bool(s.get("expres") or fast_mode or
-                        mode in ("Por duración fija", "Partes iguales", "Personalizado"))
+        use_fast = bool(s.get("expres") or s.get("fast") or req.strategy == "sequential")
         if use_fast:
             curve, cs = tr.interest_curve(wav, [], dur)
         else:
-            model, lang, gpu = s.get("model", "tiny"), s.get("lang", "es"), s.get("gpu", False)
             words = tr.load_transcript(p, wav, model, lang, gpu)
             curve, cs = tr.interest_curve(wav, words, dur)
         state.STATE["curve"] = curve
         job_update(job_id, 0.10, "Buscando los mejores momentos...")
-        clip_len = int(s.get("clip_len", 60))
-        n = int(s.get("n", 3))
-        if mode == "Automático":
+        clip_len = int(req.clip_seconds)
+        n = req.n or 3
+        if req.strategy == "intelligent":
             clips = tr.pick_clips(wav, [], dur, clip_len, n, cs)
-        elif mode == "Personalizado":
-            start = max(0.0, float(s.get("start_s", 0)))
-            end = min(float(s.get("end_s", dur)), dur)
-            if end <= start:
-                raise ValueError("El rango personalizado termina antes de empezar.")
-            clips = []
-            t = start
-            while t < end - 1:
-                clips.append((t, min(float(clip_len), end - t), 0.0))
-                t += clip_len
+            if req.range_start > 0 or req.range_end is not None:
+                end = req.range_end if req.range_end is not None else dur
+                clips = [(s0, d0, score) for s0, d0, score in clips
+                         if req.range_start <= s0 < end]
         else:
-            if mode == "Partes iguales":
-                n = max(1, math.ceil(dur / clip_len))
-            clips = cl.plan_clips(dur, mode, n, float(s.get("start_s", 0)),
-                                    float(s.get("custom_s", 30)), clip_len)
+            clips = [(item.start, item.duration, item.score)
+                     for item in planning.plan(req, dur)]
         total = max(len(clips), 1)
         o = {"layout": s.get("layout", "overlay"), "cam_top": bool(s.get("cam_top", True)),
              "fit": bool(s.get("fit", False)), "subs": bool(s.get("subs", True)) and not s.get("expres"),
              "share": int(s.get("share", 45)), "cx": float(s.get("cx", 0)),
              "cy": float(s.get("cy", 60)), "cw": int(s.get("cw", 28))}
-        model, lang, gpu = s.get("model", "tiny"), s.get("lang", "es"), s.get("gpu", False)
-        fp = st.settings_fp(o, mode, clip_len, n, float(s.get("start_s", 0)),
-                              float(s.get("custom_s", 30)), model, lang)
+        fp = st.settings_fp_v2(o, req, model, lang, s.get("translate", False),
+                               s.get("track_face", False), str(p))
         old = st.read_manifest()
         same = bool(old and old[0].get("fp") == fp)
         results = []
@@ -75,9 +69,10 @@ def generate(job_id, s):
                 if words_i and s.get("translate"):
                     words_i = tr.translate_words(words_i)
                 clip_o = o
-                if W > H and s.get("track_face", True):
+                if W > H and s.get("track_face", False):
+                    _, out_h = cl.canvas_size(W, H)
                     detected = vid.detect_cam_range(
-                        p, W, H, s0, d0, int(1920 * o["share"] / 100) // 2 * 2)
+                        p, W, H, s0, d0, int(out_h * o["share"] / 100) // 2 * 2)
                     if detected:
                         clip_o = dict(o, cx=detected[0], cy=detected[1], cw=detected[2])
                 try:

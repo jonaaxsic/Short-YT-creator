@@ -1,0 +1,6 @@
+line-length = 100
+
+[lint]
+select = ["E", "F", "I", "W"]
+# E701/E702/E731/E402 are pre-existing one-liner style in the legacy code.
+ignore = ["E501", "E701", "E702", "E402", "E731"]
