@@ -102,7 +102,10 @@ function mountIdle() {
 function applyStoredUI() {
   for (const id of ["share", "cw", "cx", "cy"]) {
     const el = document.querySelector(`#${id}`);
-    if (el && state.settings[id] !== undefined) el.value = state.settings[id];
+    if (el && state.settings[id] !== undefined) {
+      el.value = state.settings[id];
+      el.dispatchEvent(new Event("input"));
+    }
   }
   for (const [selector, key, attr] of [
     ["#style-seg [data-style]", "layout", "style"],

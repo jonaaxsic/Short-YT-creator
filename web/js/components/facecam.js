@@ -10,7 +10,8 @@ function even(value) {
 
 // Misma fórmula que app/services/clips.py:facecam_crop.
 function faceBox(W, H, o) {
-  const fw = even(Math.min(Math.floor(W * o.cw / 100), Math.min(W, H)));
+  const width = o.cw * o.share / 45;
+  const fw = even(Math.min(Math.floor(W * width / 100), Math.min(W, H)));
   return {
     x: Math.min(Math.max(Math.floor(W * o.cx / 100), 0), W - fw),
     y: Math.min(Math.max(Math.floor(H * o.cy / 100), 0), H - fw),
@@ -40,11 +41,13 @@ export function mountFacecam() {
     const sync = () => {
       slider.style.setProperty("--control-value", slider.value);
       const value = Number(slider.value);
-      state.settings[id] = value;
       output.textContent = `${id === "cx" || id === "cy" ? value.toFixed(2) : value} %`;
       paint();
     };
-    slider.addEventListener("input", sync);
+    slider.addEventListener("input", () => {
+      state.settings[id] = Number(slider.value);
+      sync();
+    });
     sync();
   }
 
@@ -82,7 +85,7 @@ export function mountFacecam() {
     const offsetY = (bounds.height - H * scale) / 2;
     const options = {
       cw: Number(state.settings.cw), cx: Number(state.settings.cx),
-      cy: Number(state.settings.cy)
+      cy: Number(state.settings.cy), share: Number(state.settings.share)
     };
     const crop = faceBox(W, H, options);
     face.style.left = `${offsetX + crop.x * scale}px`;

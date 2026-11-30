@@ -146,7 +146,7 @@ def test_render_split_crop_characterization(monkeypatch):
     options = {"layout": "split", "cam_top": True, "fit": False, "subs": False,
                "share": 30, "cx": 0.81, "cy": 38.66, "cw": 28}
     fc = _filter_complex(monkeypatch, 1280, 720, options)
-    assert "crop=358:358:10:278" in fc   # fw=28% of 1280, fy=38.66% of 720
+    assert "crop=238:238:10:278" in fc   # fw=28% of 1280, fy=38.66% of 720
     assert "scale=384:384" in fc         # cam_h = 30% of the 1280 canvas height
     assert "game_h=896" not in fc        # game band is implicit in the vstack graph
 
@@ -155,5 +155,5 @@ def test_render_overlay_crop_characterization(monkeypatch):
     options = {"layout": "overlay", "cam_top": True, "fit": False, "subs": False,
                "share": 30, "cx": 0.81, "cy": 38.66, "cw": 28}
     fc = _filter_complex(monkeypatch, 1280, 720, options)
-    assert "crop=358:358:10:278" in fc
+    assert "crop=238:238:10:278" in fc
     assert "scale=216:216" in fc

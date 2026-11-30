@@ -78,8 +78,13 @@ def canvas_size(W, H):
 
 
 def facecam_crop(W, H, o):
-    """Recorte de la facecam en píxeles de la fuente (única fuente de verdad)."""
-    fw = min(int(W * o["cw"] / 100) // 2 * 2, max(2, min(W, H) // 2 * 2))
+    """Recorte de la facecam en píxeles de la fuente (única fuente de verdad).
+
+    "Tamaño" modula "Ancho" para que la barra tenga efecto visible tanto en el
+    preview como en el render; 45 % es el punto neutro.
+    """
+    width = float(o["cw"]) * float(o.get("share", 45)) / 45
+    fw = min(int(W * width / 100) // 2 * 2, max(2, min(W, H) // 2 * 2))
     fh = fw
     fx = min(max(int(W * o["cx"] / 100), 0), W - fw)
     fy = min(max(int(H * o["cy"] / 100), 0), H - fh)

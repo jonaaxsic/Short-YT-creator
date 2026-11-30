@@ -13,7 +13,15 @@ from app.services import clips, video
 
 def test_facecam_crop_matches_the_render_numbers():
     options = {"cw": 28, "cx": 0.81, "cy": 38.66, "share": 30, "layout": "split"}
-    assert clips.facecam_crop(1280, 720, options) == (10, 278, 358, 358)
+    assert clips.facecam_crop(1280, 720, options) == (10, 278, 238, 238)
+
+
+def test_size_slider_changes_the_crop():
+    options = {"cw": 28, "cx": 0.81, "cy": 38.66, "share": 30, "layout": "split"}
+    small = clips.facecam_crop(1280, 720, options)
+    options["share"] = 70
+    large = clips.facecam_crop(1280, 720, options)
+    assert large[2] > small[2]
 
 
 def test_facecam_crop_is_clamped_inside_the_source():
