@@ -1,32 +1,62 @@
-<div align="center">
+# Generador de Shorts 9:16
 
-# 🎬 Short YT Creator
+Convierte un video largo en clips verticales listos para publicar, con facecam,
+subtítulos animados y render local con ffmpeg. Sin build de frontend: Python y
+módulos ES nativos.
 
-**Turn a long video into vertical 9:16 clips with a facecam overlay — fast, lightweight, and without framework bloat.**
+## Uso
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![HTML](https://img.shields.io/badge/HTML-E34F26?style=for-the-badge&logo=html5&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Shell](https://img.shields.io/badge/Shell-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)
+1. En Windows, haz doble clic en `iniciar.bat`. Crea el entorno la primera vez,
+   arranca el servidor y abre `http://127.0.0.1:8502` en el navegador.
+2. Carga el video desde **URL**, **Archivo** (ruta local) o **Subir**.
+   Calidades: 2160p, 1440p, 1080p, 720p o **Mejor disponible**.
+3. Elige la estrategia:
+   - **Secuencial**: recorre el video (o el rango) en orden.
+   - **Inteligente**: elige los mejores momentos con la curva de audio.
+4. Escribe la duración de cada clip en `mm:ss` (presets de 15 s a 5 min) y, si
+   quieres, marca **Usar solo un rango del video** e indica `Desde` / `Hasta`.
+   El número de clips que ves lo calcula el backend, no la interfaz.
+5. Ajusta la facecam con los sliders. El recuadro verde es el recorte real;
+   el azul muestra la región que termina en la pantalla de juego.
+6. Pulsa **Generar clips**. Reproduce o descarga cada resultado desde la rejilla.
 
-</div>
+Los clips quedan en `salida/`. El modo inactividad detiene la API tras 10 min
+sin uso; la página ofrece **Reactivar servicio**.
 
-## See it in action
+### Opciones avanzadas
 
-<img src="docs/screenshots/slideshow.gif" width="720" alt="Editor, vista previa, generación y clips terminados">
+- **Repartir el resto entre todos los clips**: en vez de añadir un último clip
+  corto, divide el sobrante entre todos (antes se llamaba "Partes iguales").
+- **Seguir el rostro del streamer**: desactivado por defecto para que tu ajuste
+  manual no se sobrescriba. Si lo activas, el detector corre por clip.
+- **Traducir subtítulos al español**: usa un servicio de terceros; actívalo solo
+  si aceptas enviar el texto fuera de tu equipo.
 
-*Editor → vista previa → generación → clips terminados*
+## Requisitos
 
-## How to use
+- Python 3.11 o superior.
+- Node.js 22 recomendado para algunas descargas de YouTube con yt-dlp.
+- ffmpeg se resuelve automáticamente vía `imageio-ffmpeg` si no está en el PATH.
 
-1. Paste a YouTube URL or choose **Subir**, pick the download quality, then press **Cargar video**.
-2. Move the sliders to place the facecam square while watching the preview.
-3. Choose a clip mode and duration (1–4 minutes), then press **Generar Short**.
-4. Play or download each clip from the results grid.
+## Desarrollo
 
-## Run it
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m ruff check
+```
 
-On Windows, double-click **`iniciar.bat`**. It installs dependencies on first run, starts the server, opens the browser at `http://localhost:8502`, and leaves a visible console with logs.
+Los tests de caracterización fijan el comportamiento del planificador y del
+render antes de cualquier refactor. La configuración de lint está en `ruff.toml`.
 
-To stop it, close the console window. After 10 minutes without activity the service pauses and the page offers a **Reactivar servicio** button.
+## Seguridad y uso responsable
+
+El servidor escucha en `127.0.0.1` por defecto y solo acepta peticiones de hosts
+locales. Las rutas de archivo locales están desactivadas en Docker
+(`ALLOW_LOCAL_PATH=0`). Descarga solo contenido propio o con permiso: la
+responsabilidad de uso de yt-dlp es del usuario.
+
+## Cambios recientes
+
+Ver `CHANGELOG.md`.
