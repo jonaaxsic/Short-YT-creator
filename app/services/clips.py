@@ -31,14 +31,23 @@ def ts(t):
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
-def make_ass(words, start, dur, y, path, width=1080, height=1920):
+def make_ass(words, start, dur, y, path, width=1080, height=1920, band=False):
+    """Subtítulos animados. `band` usa una caja delgada centrada en la unión."""
     ws = [dict(w, start=w["start"] - start, end=w["end"] - start)
           for w in words if w["start"] >= start and w["end"] <= start + dur]
-    fontsize = int(80 * height / 1920)
+    styles = [f"Style: Default,Arial,{int(80 * height / 1920)},&H00FFFFFF,&H000000FF,"
+              "&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,2,5,40,40,0,1"]
+    style = "Default"
+    if band:
+        # BorderStyle=3 + BackColour semitransparente -> franja pequeña y legible
+        # que no tapa ni la facecam ni el juego en pantalla dividida.
+        styles.append(f"Style: Banda,Arial,{int(50 * height / 1920)},&H00FFFFFF,&H000000FF,"
+                      "&H00000000,&H90000000,-1,0,0,0,100,100,0,0,3,1,0,5,40,40,0,1")
+        style = "Banda"
     head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height}\n\n[V4+ Styles]\n"
             "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,"
             "Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
-            f"Style: Default,Arial,{fontsize},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,2,5,40,40,0,1\n\n"
+            + "\n".join(styles) + "\n\n"
             "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
     lines = []
     for g in range(0, len(ws), 3):
@@ -47,7 +56,8 @@ def make_ass(words, start, dur, y, path, width=1080, height=1920):
             end = grp[i + 1]["start"] if i + 1 < len(grp) else w["end"]
             txt = " ".join(("{\\c&H00FFFF&}%s{\\c&HFFFFFF&}" if j == i else "%s") % x["text"].upper()
                            for j, x in enumerate(grp))
-            lines.append(f"Dialogue: 0,{ts(w['start'])},{ts(end)},Default,,0,0,0,,{{\\pos({width // 2},{y})}}{txt}")
+            lines.append(f"Dialogue: 0,{ts(w['start'])},{ts(end)},{style},,,0,0,0,,"
+                         f"{{\\pos({width // 2},{y})}}{txt}")
     Path(path).write_text(head + "\n".join(lines), encoding="utf-8")
 
 # ---------- render ----------
@@ -67,16 +77,22 @@ def canvas_size(W, H):
     return ow, int(ow * 16 / 9) // 2 * 2
 
 
+def facecam_crop(W, H, o):
+    """Recorte de la facecam en píxeles de la fuente (única fuente de verdad)."""
+    fw = min(int(W * o["cw"] / 100) // 2 * 2, max(2, min(W, H) // 2 * 2))
+    fh = fw
+    fx = min(max(int(W * o["cx"] / 100), 0), W - fw)
+    fy = min(max(int(H * o["cy"] / 100), 0), H - fh)
+    return fx, fy, fw, fh
+
+
 def render(video, start, dur, words, out, W, H, o, on_process=None):
     ass = f"{out.stem}.ass"
     ow, oh = canvas_size(W, H)
     extra_inputs = []
     if W > H and o.get("layout") == "overlay":  # facecam cuadrada flotante
         size = min(max(int(ow * o["share"] / 100) // 2 * 2, 200), ow // 2)
-        fw = int(W * o["cw"] / 100) // 2 * 2
-        fh = fw
-        fx = min(max(int(W * o["cx"] / 100), 0), W - fw)
-        fy = min(max(int(H * o["cy"] / 100), 0), H - fh)
+        fx, fy, fw, fh = facecam_crop(W, H, o)
         cam = f"crop={fw}:{fh}:{fx}:{fy},scale={size}:{size}[cam]"
         fc = ("[0:v]split=2[g][c];"
               f"[g]scale={ow}:{oh}:force_original_aspect_ratio=increase,crop={ow}:{oh}[game];"
@@ -85,10 +101,7 @@ def render(video, start, dur, words, out, W, H, o, on_process=None):
         seam = int(oh * 1400 / 1920) // 2 * 2
     elif W > H:  # horizontal -> pantalla dividida con facecam cuadrada
         cam_h = int(oh * o["share"] / 100) // 2 * 2; game_h = oh - cam_h
-        fw = int(W * o["cw"] / 100) // 2 * 2
-        fh = fw
-        fx = min(max(int(W * o["cx"] / 100), 0), W - fw)
-        fy = min(max(int(H * o["cy"] / 100), 0), H - fh)
+        fx, fy, fw, fh = facecam_crop(W, H, o)
         cam = (f"[a]split[c1][c2];"
                f"[c1]crop={fw}:{fh}:{fx}:{fy},scale={cam_h}:{cam_h}[camsq];"
                f"[c2]crop={fw}:{fh}:{fx}:{fy},"
@@ -112,7 +125,8 @@ def render(video, start, dur, words, out, W, H, o, on_process=None):
         seam = int(oh * 1400 / 1920) // 2 * 2
         fc = f"[0:v]scale={ow}:{oh}:force_original_aspect_ratio=increase,crop={ow}:{oh}[s]"
     if o["subs"]:
-        make_ass(words, start, dur, seam, cfg.WORK / ass, ow, oh)
+        band = W > H and o.get("layout") == "split"
+        make_ass(words, start, dur, seam, cfg.WORK / ass, ow, oh, band=band)
         fc += f";[s]ass={ass}[v]"
     else:
         fc += ";[s]null[v]"

@@ -205,7 +205,8 @@ input[type="range"]:focus-visible { outline: 2px solid var(--brand); outline-off
 .preview-box video { position: relative; z-index: 1; }
 .cam-face { position: absolute; display: none; border: 2px solid #43e07a;
             border-radius: 8px; background: rgb(67 224 122 / 16%); }
-.cam-rect { display: none; }
+.cam-rect { position: absolute; display: none; border: 2px solid #6aa7ff;
+            border-radius: 8px; background: rgb(106 167 255 / 10%); }
 
 /* idle overlay */
 .idle-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;
