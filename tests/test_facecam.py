@@ -136,9 +136,9 @@ def test_no_stable_face_returns_none():
 
 def test_box_to_settings_is_close_but_not_cropped():
     cx, cy, cw = video._box_to_settings((100.0, 200.0, 80.0, 80.0), 1280, 720)
-    assert cw == pytest.approx(128 / 1280 * 100)
-    assert cx == pytest.approx((100 + 40 - 64) / 1280 * 100)
-    assert cy == pytest.approx((200 + 40 - 64) / 720 * 100)
+    assert cw == pytest.approx(240 / 1280 * 100)
+    assert cx == pytest.approx((100 + 40 - 120) / 1280 * 100)
+    assert cy == pytest.approx((200 + 40 - 120) / 720 * 100)
 
 
 def test_track_facecam_recomputes_from_the_stable_face(monkeypatch):
@@ -154,7 +154,7 @@ def test_track_facecam_recomputes_from_the_stable_face(monkeypatch):
     monkeypatch.setattr(video.cv2, "cvtColor", lambda frame, code: frame)
     box = video.track_facecam("fake.mp4", 1280, 720, 0.0, 60.0)
     assert box is not None
-    assert box[0] == pytest.approx((100 + 40 - 64) / 1280 * 100)
+    assert box[0] == pytest.approx((100 + 40 - 120) / 1280 * 100)
 
 
 def test_detect_facecam_endpoint_returns_single_box(server_port, monkeypatch):

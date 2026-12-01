@@ -22,7 +22,9 @@ def generate(job_id, s):
         model, lang, gpu = s.get("model", "tiny"), s.get("lang", "es"), s.get("gpu", False)
         job_update(job_id, 0.02, "Extrayendo audio...")
         wav = tr.extract_audio(p)
-        use_fast = bool(s.get("expres") or s.get("fast") or req.strategy == "sequential")
+        # Transcripción por clip también en Inteligente: transcribir el video
+        # completo bloquea la barra en "Extrayendo audio" durante minutos.
+        use_fast = True
         if use_fast:
             curve, cs = tr.interest_curve(wav, [], dur)
         else:
@@ -33,11 +35,13 @@ def generate(job_id, s):
         clip_len = int(req.clip_seconds)
         n = req.n or 3
         if req.strategy == "intelligent":
-            clips = tr.pick_clips(wav, [], dur, clip_len, n, cs)
             if req.range_start > 0 or req.range_end is not None:
-                end = req.range_end if req.range_end is not None else dur
-                clips = [(s0, d0, score) for s0, d0, score in clips
-                         if req.range_start <= s0 < end]
+                lo = int(req.range_start)
+                hi = int(req.range_end if req.range_end is not None else dur)
+                local = tr.pick_clips(wav, [], max(1, hi - lo), clip_len, n, cs[lo:hi])
+                clips = [(lo + s0, d0, score) for s0, d0, score in local]
+            else:
+                clips = tr.pick_clips(wav, [], dur, clip_len, n, cs)
         else:
             clips = [(item.start, item.duration, item.score)
                      for item in planning.plan(req, dur)]
@@ -64,6 +68,9 @@ def generate(job_id, s):
             if same and out.exists() and out.stat().st_size > 1024:
                 pass
             else:
+                if use_fast and o["subs"]:
+                    job_update(job_id, 0.10 + 0.85 * (i - 1) / total,
+                               f"Transcribiendo clip {i} de {total}...")
                 words_i = (tr.transcribe_clip(p, s0, d0, model, lang, gpu)
                            if use_fast and o["subs"] else [])
                 if words_i and s.get("translate"):

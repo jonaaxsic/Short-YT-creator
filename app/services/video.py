@@ -187,7 +187,7 @@ def _streamer_box(samples, W, H):
                 group.append(min(matches, key=lambda b: abs(b[2] - seed[2])))
         if best is None or len(group) > len(best):
             best = group
-    if best is None or len(best) < max(3, len(samples) // 2):
+    if best is None or len(best) < max(2, len(samples) // 3):
         return None
     x, y, w, h = np.median(np.array(best, dtype=float), axis=0)
     return float(x), float(y), float(w), float(h)
@@ -216,7 +216,7 @@ def propose_facecam(p, W, H, dur):
 
 def _box_to_settings(box, W, H):
     x, y, w, h = box
-    side = min(int(w * 1.6) // 2 * 2, min(W, H) // 2 * 2)
+    side = min(int(w * 3.0) // 2 * 2, min(W, H) // 2 * 2)
     side = max(side, min(W, H) // 12 * 2)
     cw = side / W * 100
     ch = side / H * 100
