@@ -60,6 +60,8 @@ export function mountFacecam() {
     paint();
     autoFrame();
   });
+  video.addEventListener("loadedmetadata", paint);
+  video.addEventListener("loadeddata", paint);
   window.addEventListener("resize", paint);
 
   async function autoFrame() {

@@ -11,7 +11,6 @@ export function mountPreview() {
       if (!info.video) return;
       video.src = `/video/source?t=${Date.now()}`;
       box.classList.add("ready");
-      video.load();
     } catch {
       box.classList.remove("ready");
     }

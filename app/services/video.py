@@ -102,8 +102,8 @@ def cam_rect(W, H, cx, cy, cw, cam_h):
 def detect_cam_range(p, W, H, start, dur, cam_h):
     """Estima el recuadro del streamer dentro de un clip, muestreando varios fotogramas."""
     try:
-        cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-        if cas.empty():
+        cas = _face_cascade()
+        if cas is None:
             return None
         boxes = []
         for k in range(6):
@@ -151,6 +151,19 @@ def detect_cam(p, W, H, dur, cam_h):
         return 0.0, 60.0, 28.0, False
 
 
+_FACE_CASCADE = None
+
+
+def _face_cascade():
+    """Un solo clasificador Haar para toda la sesión, no uno por detección."""
+    global _FACE_CASCADE
+    if _FACE_CASCADE is None:
+        cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        _FACE_CASCADE = None if cascade.empty() else cascade
+    return _FACE_CASCADE
+
+
 def _streamer_box(samples, W, H):
     """La cara del streamer es la que vuelve a aparecer en el mismo sitio.
 
@@ -183,8 +196,8 @@ def _streamer_box(samples, W, H):
 def propose_facecam(p, W, H, dur):
     """Cuadrado verde que encuadra al streamer completo en la fuente."""
     try:
-        cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-        if cas.empty():
+        cas = _face_cascade()
+        if cas is None:
             return None
         samples = []
         for k in range(12):
@@ -203,7 +216,7 @@ def propose_facecam(p, W, H, dur):
 
 def _box_to_settings(box, W, H):
     x, y, w, h = box
-    side = min(int(w * 1.9) // 2 * 2, min(W, H) // 2 * 2)
+    side = min(int(w * 1.6) // 2 * 2, min(W, H) // 2 * 2)
     side = max(side, min(W, H) // 12 * 2)
     cw = side / W * 100
     ch = side / H * 100
@@ -216,8 +229,8 @@ def _box_to_settings(box, W, H):
 def track_facecam(p, W, H, start, dur):
     """Recalcula el recuadro del streamer dentro de un clip."""
     try:
-        cas = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-        if cas.empty():
+        cas = _face_cascade()
+        if cas is None:
             return None
         samples = []
         for k in range(6):
